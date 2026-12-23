@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coding interview course</title>
+<meta name="claude:search" content="An eight-week coding interview course with 19 lessons on algorithms and practical builds, in Python, C++ and Rust. You read a lesson, solve its problem against a timer, rate how it went and get review dates. Includes what Anthropic, Google and OpenAI say about their interviews, and mock loops for each. Dark blue and white study planner, like a LeetCode study plan.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#0f1a33,#e8edfa);--soft:light-dark(#4b5775,#a9b5d3);--band:light-dark(#0b1f4b,#0c1c45);--panel:light-dark(#eef1f8,#101d42);--line:light-dark(#c9d1e4,#2a3a68);--hot:light-dark(#c70d53,#ff5c98);--fill:light-dark(#0b1f4b,#c4d2ff);--onfill:light-dark(#fff,#0a1738)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:26px;margin-bottom:14px}h3{font-size:19px;line-height:1.25}
+p{margin:0 0 12px;max-width:68ch}a{color:inherit;text-underline-offset:3px}ul,ol{margin:0;padding-left:20px}li{margin:7px 0;max-width:68ch}
+.band{padding:clamp(28px,4vw,52px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.blue{background:var(--band);color:#fff}.tint{background:var(--panel)}
+nav{background:var(--band);color:#fff;padding:0 max(5vw,16px)}
+nav .in{display:flex;flex-wrap:wrap;align-items:center;gap:0 22px}
+nav a{color:#fff;text-decoration:none;min-height:48px;display:flex;align-items:center;border-bottom:3px solid transparent}nav a[aria-current]{border-color:#ff4f91;font-weight:700}
+button,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:6px;padding:8px 16px;background:var(--fill);color:var(--onfill);font-weight:500;cursor:pointer}
+button.q{background:transparent;color:inherit;border:1.5px solid currentColor}button[aria-pressed=true]{background:#e0115f;color:#fff;border-color:#e0115f}
+:focus-visible{outline:3px solid #ff4f91;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.langs{margin-left:auto;gap:2px}.langs button{background:transparent;color:#fff;padding:6px 12px;font-size:15px}.langs button[aria-pressed=true]{background:#fff;color:#0b1f4b}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:end;margin-bottom:26px}.top p{margin:12px 0 0;color:#cfd9f5}
+.go{display:inline-flex;align-items:center;min-height:48px;padding:10px 20px;border-radius:6px;background:#e0115f;color:#fff;text-decoration:none;font-weight:700}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:16px}
+.wk>b{display:block;font-size:14px;font-weight:500;color:#cfd9f5;margin-bottom:6px}.wk{display:flex;flex-direction:column;gap:8px}
+.cell{flex:1;min-height:78px;padding:10px;border-radius:6px;background:#1d3570;color:#fff;text-decoration:none;font-size:14px;line-height:1.25;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.cell:hover{background:#2a4690}.cell span{font-size:13px;color:#cfd9f5}.cell.done{background:#fff;color:#0b1f4b}.cell.done span{color:#46537a}.cell.due{background:#e0115f}.cell.due span{color:#fff}.cell.dim{opacity:.38}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 40px}
+.big{font:700 40px/1 "Red Hat Display",sans-serif;display:block}
+.weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 32px}.weeks p{color:var(--soft);margin:4px 0 0}
+pre{overflow-x:auto;margin:0;padding:16px;background:light-dark(#0d1b3f,#0b1736);color:#e6ecff;border-radius:0 0 8px 8px;font:14px/1.55 "Red Hat Mono",ui-monospace,Menlo,monospace;tab-size:4}
+pre i{font-style:normal;color:#9fb0dc}pre b{font-weight:500;color:#ff9dc2}pre u{text-decoration:none;color:#ffe08a}
+.code{margin:14px 0}.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;background:light-dark(#1a2c5c,#16264f);color:#fff;border-radius:8px 8px 0 0;padding:4px 6px 4px 16px;font-size:14px}.bar button{background:transparent;color:#fff;font-size:14px}
+code{font:.92em "Red Hat Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.lesson{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px 56px;align-items:start}.lesson section{margin-bottom:38px}
+aside{position:sticky;top:20px;display:grid;gap:26px}aside h3{margin-bottom:8px}
+.ex{background:var(--panel);border-radius:8px;padding:12px 16px;font:15px/1.5 "Red Hat Mono",monospace;margin:14px 0;overflow-wrap:anywhere}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;min-height:46px;padding:10px 0;font-weight:500}details>:not(summary){margin-bottom:14px}
+.fo{display:grid;gap:8px}.fo div{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:10px;font-size:15px}.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--hot)}
+.pr{list-style:none;padding:0}.pr li{margin:0;border-bottom:1px solid var(--line);max-width:none}.pr label{display:flex;gap:12px;align-items:center;min-height:46px;padding:6px 0}.pr input{width:20px;height:20px;flex:none;accent-color:#e0115f}.pr small{margin-left:auto;color:var(--soft);font-size:14px;flex:none}
+textarea{width:100%;min-height:110px;padding:12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;resize:vertical}
+.soft{color:var(--soft)}.stat{font-size:15px;margin-top:10px}
+.strip{display:flex;border-radius:8px;overflow:hidden;margin:18px 0 22px}.strip div{padding:12px 8px;background:var(--fill);color:var(--onfill);font-size:14px;line-height:1.25;border-right:2px solid var(--bg)}.strip div:last-child{border:0}.strip .hot{background:#e0115f;color:#fff}.strip b{display:block;font-size:18px}
+.step{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 36px}.step p{margin:2px 0 0}
+.co{border-top:3px solid var(--fill);padding-top:22px;margin-bottom:54px}.co>p{font-size:18px}.co h3{margin:0 0 6px}.src{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}.src a{min-height:32px}
+.round{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;border-top:1px solid var(--line);padding:12px 0}.round p{margin:0;font-size:15px;color:var(--soft)}
+#timer{position:fixed;right:16px;bottom:16px;background:#e0115f;color:#fff;border-radius:10px;padding:8px 8px 8px 18px;display:flex;gap:10px;align-items:center;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums;z-index:5;box-shadow:0 6px 24px #0006}#timer[hidden]{display:none}#timer button{background:#0003;color:#fff;font-size:15px}
+.pn{display:flex;justify-content:space-between;gap:16px;border-top:1px solid var(--line);padding-top:16px}.pn a{min-height:44px}
+@media(max-width:900px){.lesson{grid-template-columns:minmax(0,1fr)}aside{position:static}.board{grid-template-columns:repeat(4,minmax(0,1fr))}.weeks,.step{grid-template-columns:repeat(2,minmax(0,1fr))}.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.two,.weeks,.step{grid-template-columns:minmax(0,1fr)}.top{grid-template-columns:minmax(0,1fr)}.board{grid-template-columns:repeat(2,minmax(0,1fr))}.cell{min-height:64px}.langs{margin-left:-12px}.strip{flex-direction:column}.strip div{flex:none!important;border:0;border-bottom:2px solid var(--bg);display:flex;justify-content:space-between}.strip b{order:2}}
+@media(prefers-reduced-motion:no-preference){.cell{transition:background .15s}}
+</style></head><body>
+<nav><div class="in"><a href="#course">Course</a><a href="#companies">Companies</a><a href="#mocks">Mocks</a><div class="row langs" id="langs" role="group" aria-label="Code language"></div></div></nav>
+<main id="view"></main>
+<div id="timer" hidden role="timer"><span id="tleft"></span><button id="tstop">Stop</button></div>
+<script src="lessons.js"></script><script src="companies.js"></script><script src="code.js"></script><script src="app.js"></script>
+</body></html>

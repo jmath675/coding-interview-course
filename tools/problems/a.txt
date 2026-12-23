@@ -1,0 +1,1101 @@
+=== 01a | Easy | Pair with a given sum | pair_exists(nums: int[], target: int) -> bool
+Return whether two different positions in the list hold values that add up to the target.
+? For each value, which other value would you need to have seen already?
+? Keep the values seen so far in a hash set. Check first, then insert, so a value never pairs with itself.
+! O(n) time, O(n) space
+> [2, 7, 11, 15], 9 => true
+> [3, 1], 6 => false
+> [3, 3], 6 => true
+> [], 0 => false
+> [-4, 1, 9, 4], 0 => true
+--- py
+def pair_exists(nums: list[int], target: int) -> bool:
+    seen = set()
+    for x in nums:
+        if target - x in seen:
+            return True
+        seen.add(x)
+    return False
+--- cpp
+bool pairExists(const vector<long long>& nums, long long target) {
+    unordered_set<long long> seen;
+    for (long long x : nums) {
+        if (seen.count(target - x)) return true;
+        seen.insert(x);
+    }
+    return false;
+}
+--- rs
+use std::collections::HashSet;
+
+pub fn pair_exists(nums: &[i64], target: i64) -> bool {
+    let mut seen = HashSet::new();
+    for &x in nums {
+        if seen.contains(&(target - x)) {
+            return true;
+        }
+        seen.insert(x);
+    }
+    false
+}
+=== 01b | Hard | Rectangles with a given sum | count_rectangles(grid: int[][], k: int) -> int
+Given a rectangular grid of integers, return how many solid rectangles inside it have a sum of exactly k. Values may be negative.
+? Fix a top row and a bottom row. What does the problem become if you add up each column between them?
+? It becomes the core problem of this lesson, on the list of column sums. Extend the bottom row one at a time and update the sums as you go.
+! O(R² · C) time, O(C) space
+> [[1, 1], [1, 1]], 2 => 4
+> [[0, 1, 0], [1, 1, 1], [0, 1, 0]], 0 => 4
+> [[1, -1], [-1, 1]], 0 => 5
+> [[5]], 5 => 1
+> [[5]], 0 => 0
+--- py
+def count_rectangles(grid: list[list[int]], k: int) -> int:
+    total = 0
+    for top in range(len(grid)):
+        columns = [0] * len(grid[0])
+        for bottom in range(top, len(grid)):
+            seen, prefix = {0: 1}, 0
+            for c, value in enumerate(grid[bottom]):
+                columns[c] += value
+                prefix += columns[c]
+                total += seen.get(prefix - k, 0)
+                seen[prefix] = seen.get(prefix, 0) + 1
+    return total
+--- cpp
+long long countRectangles(const vector<vector<long long>>& grid, long long k) {
+    long long total = 0;
+    for (size_t top = 0; top < grid.size(); ++top) {
+        vector<long long> columns(grid[0].size(), 0);
+        for (size_t bottom = top; bottom < grid.size(); ++bottom) {
+            unordered_map<long long, long long> seen{{0, 1}};
+            long long prefix = 0;
+            for (size_t c = 0; c < columns.size(); ++c) {
+                columns[c] += grid[bottom][c];
+                prefix += columns[c];
+                if (auto it = seen.find(prefix - k); it != seen.end()) total += it->second;
+                ++seen[prefix];
+            }
+        }
+    }
+    return total;
+}
+--- rs
+use std::collections::HashMap;
+
+pub fn count_rectangles(grid: &[Vec<i64>], k: i64) -> i64 {
+    let mut total = 0;
+    for top in 0..grid.len() {
+        let mut columns = vec![0; grid[0].len()];
+        for row in &grid[top..] {
+            let mut seen = HashMap::from([(0, 1)]);
+            let mut prefix = 0;
+            for (sum, value) in columns.iter_mut().zip(row) {
+                *sum += value;
+                prefix += *sum;
+                total += seen.get(&(prefix - k)).copied().unwrap_or(0);
+                *seen.entry(prefix).or_insert(0) += 1;
+            }
+        }
+    }
+    total
+}
+=== 02a | Easy | Best window of fixed size | best_window(nums: int[], k: int) -> int
+Return the largest sum of any k values in a row. You may assume 1 ≤ k ≤ the length of the list.
+? How does the sum change when the window moves one step to the right?
+? Add the value that enters and subtract the value that leaves. Start the best answer from the first window, not from zero.
+! O(n) time, O(1) space
+> [2, 1, 5, 1, 3, 2], 3 => 9
+> [-5, -2, -3], 1 => -2
+> [4], 1 => 4
+> [1, 2, 3], 3 => 6
+> [-1, -1, 5, -9], 2 => 4
+--- py
+def best_window(nums: list[int], k: int) -> int:
+    window = best = sum(nums[:k])
+    for i in range(k, len(nums)):
+        window += nums[i] - nums[i - k]
+        best = max(best, window)
+    return best
+--- cpp
+long long bestWindow(const vector<long long>& nums, long long k) {
+    long long window = accumulate(nums.begin(), nums.begin() + k, 0LL), best = window;
+    for (size_t i = k; i < nums.size(); ++i) {
+        window += nums[i] - nums[i - k];
+        best = max(best, window);
+    }
+    return best;
+}
+--- rs
+pub fn best_window(nums: &[i64], k: i64) -> i64 {
+    let k = k as usize;
+    let mut window: i64 = nums[..k].iter().sum();
+    let mut best = window;
+    for i in k..nums.len() {
+        window += nums[i] - nums[i - k];
+        best = best.max(window);
+    }
+    best
+}
+=== 02b | Hard | Shortest covering window | shortest_cover(s: str, need: str) -> int
+Return the length of the shortest substring of s that contains every character of need, counting repeats. Return 0 if there is none. need is never empty.
+? Grow the window until it covers need, then shrink it from the left for as long as it still does.
+? Checking every count at each step is slow. Track how many characters are still missing as a single number.
+! O(|s| + |need|) time, O(alphabet) space
+> "ADOBECODEBANC", "ABC" => 4
+> "aa", "aa" => 2
+> "a", "aa" => 0
+> "xyz", "q" => 0
+> "bba", "ab" => 2
+--- py
+def shortest_cover(s: str, need: str) -> int:
+    want: dict[str, int] = {}
+    for ch in need:
+        want[ch] = want.get(ch, 0) + 1
+    missing, left, best = len(need), 0, 0
+    for right, ch in enumerate(s):
+        if want.get(ch, 0) > 0:
+            missing -= 1
+        want[ch] = want.get(ch, 0) - 1        # below zero means a spare
+        while missing == 0:
+            size = right - left + 1
+            best = size if best == 0 else min(best, size)
+            want[s[left]] += 1
+            if want[s[left]] > 0:
+                missing += 1
+            left += 1
+    return best
+--- cpp
+long long shortestCover(const string& s, const string& need) {
+    unordered_map<char, int> want;
+    for (char ch : need) ++want[ch];
+    size_t missing = need.size(), left = 0, best = 0;
+    for (size_t right = 0; right < s.size(); ++right) {
+        if (want[s[right]]-- > 0) --missing;      // below zero means a spare
+        while (missing == 0) {
+            size_t size = right - left + 1;
+            best = best == 0 ? size : min(best, size);
+            if (++want[s[left++]] > 0) ++missing;
+        }
+    }
+    return best;
+}
+--- rs
+use std::collections::HashMap;
+
+pub fn shortest_cover(s: &str, need: &str) -> i64 {
+    let s = s.as_bytes();
+    let mut want: HashMap<u8, i64> = HashMap::new();
+    for b in need.bytes() {
+        *want.entry(b).or_insert(0) += 1;
+    }
+    let (mut missing, mut left, mut best) = (need.len(), 0, 0);
+    for right in 0..s.len() {
+        let count = want.entry(s[right]).or_insert(0);
+        if *count > 0 {
+            missing -= 1;
+        }
+        *count -= 1; // below zero means a spare
+        while missing == 0 {
+            let size = right + 1 - left;
+            best = if best == 0 { size } else { best.min(size) };
+            let count = want.get_mut(&s[left]).unwrap();
+            *count += 1;
+            if *count > 0 {
+                missing += 1;
+            }
+            left += 1;
+        }
+    }
+    best as i64
+}
+=== 03a | Easy | First value at least x | first_at_least(nums: int[], x: int) -> int
+The list is sorted in ascending order. Return the index of the first value that is greater than or equal to x, or the length of the list if there is none.
+? Picture the list as no, no, yes, yes. You want the first yes.
+? The answer can be one past the end, so hi must start at len(nums), not len(nums) − 1.
+! O(log n) time, O(1) space
+> [1, 3, 3, 7], 3 => 1
+> [1, 3, 3, 7], 4 => 3
+> [1, 3, 3, 7], 9 => 4
+> [1, 3, 3, 7], 0 => 0
+> [], 5 => 0
+--- py
+def first_at_least(nums: list[int], x: int) -> int:
+    lo, hi = 0, len(nums)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if nums[mid] >= x:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+--- cpp
+long long firstAtLeast(const vector<long long>& nums, long long x) {
+    size_t lo = 0, hi = nums.size();
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (nums[mid] >= x) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo;
+}
+--- rs
+pub fn first_at_least(nums: &[i64], x: i64) -> i64 {
+    let (mut lo, mut hi) = (0, nums.len());
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if nums[mid] >= x {
+            hi = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    lo as i64
+}
+=== 03b | Hard | k-th value in a times table | kth_product(rows: int, cols: int, k: int) -> int
+A multiplication table has the given number of rows and columns, and the cell at row i and column j holds i · j, counting from 1. Return the k-th smallest value in the table, counting repeats. The table is too large to build.
+? Search on the value, not on a position. For a candidate v, how many cells hold v or less?
+? Row i holds min(v // i, cols) such cells. The answer is the smallest v whose count reaches k. Why must that v be in the table?
+! O(rows · log(rows · cols)) time, O(1) space
+> 3, 3, 5 => 3
+> 2, 3, 6 => 6
+> 1, 1, 1 => 1
+> 4, 5, 10 => 6
+> 30000, 30000, 900000000 => 900000000
+--- py
+def kth_product(rows: int, cols: int, k: int) -> int:
+    lo, hi = 1, rows * cols
+    while lo < hi:
+        mid = (lo + hi) // 2
+        count = sum(min(mid // i, cols) for i in range(1, rows + 1))
+        if count >= k:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+--- cpp
+long long kthProduct(long long rows, long long cols, long long k) {
+    long long lo = 1, hi = rows * cols;
+    while (lo < hi) {
+        long long mid = lo + (hi - lo) / 2, count = 0;
+        for (long long i = 1; i <= rows; ++i) count += min(mid / i, cols);
+        if (count >= k) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo;
+}
+--- rs
+pub fn kth_product(rows: i64, cols: i64, k: i64) -> i64 {
+    let (mut lo, mut hi) = (1, rows * cols);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let count: i64 = (1..=rows).map(|i| (mid / i).min(cols)).sum();
+        if count >= k {
+            hi = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    lo
+}
+=== 04a | Easy | Merge overlapping ranges | merge_ranges(ranges: int[][]) -> int[][]
+Each range is a [start, end] pair with both ends included. Merge every group of ranges that overlap or touch at an end, and return the result sorted by start.
+? Sort by start. Which earlier range can the next one overlap?
+? Only the last one in your output. Extend its end with max, because the next range may sit entirely inside it.
+! O(n log n) time, O(n) space
+> [[1, 3], [2, 6], [8, 10]] => [[1, 6], [8, 10]]
+> [[4, 5], [1, 4]] => [[1, 5]]
+> [[1, 9], [2, 3]] => [[1, 9]]
+> [] => []
+> [[1, 2], [3, 4]] => [[1, 2], [3, 4]]
+--- py
+def merge_ranges(ranges: list[list[int]]) -> list[list[int]]:
+    out: list[list[int]] = []
+    for start, end in sorted(ranges):
+        if out and start <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], end)
+        else:
+            out.append([start, end])
+    return out
+--- cpp
+vector<vector<long long>> mergeRanges(const vector<vector<long long>>& ranges) {
+    auto sorted = ranges;
+    sort(sorted.begin(), sorted.end());
+    vector<vector<long long>> out;
+    for (auto& r : sorted) {
+        if (!out.empty() && r[0] <= out.back()[1]) out.back()[1] = max(out.back()[1], r[1]);
+        else out.push_back(r);
+    }
+    return out;
+}
+--- rs
+pub fn merge_ranges(ranges: &[Vec<i64>]) -> Vec<Vec<i64>> {
+    let mut sorted = ranges.to_vec();
+    sorted.sort();
+    let mut out: Vec<Vec<i64>> = Vec::new();
+    for r in sorted {
+        match out.last_mut() {
+            Some(last) if r[0] <= last[1] => last[1] = last[1].max(r[1]),
+            _ => out.push(r),
+        }
+    }
+    out
+}
+=== 04b | Hard | City skyline | skyline(buildings: int[][]) -> int[][]
+Each building is [left, right, height] on flat ground and covers left up to but not including right. Return the outline as [x, height] points, sorted by x, listing only the places where the height changes. The last point always has height 0.
+? The outline can only change at a left or right edge. What is the height just after each one?
+? It is the tallest building still standing. Keep a max-heap of (height, right edge) and throw away the top while it has already ended.
+! O(n log n) time, O(n) space
+> [[2, 9, 10], [3, 7, 15], [5, 12, 12]] => [[2, 10], [3, 15], [7, 12], [12, 0]]
+> [[0, 2, 3], [2, 5, 3]] => [[0, 3], [5, 0]]
+> [[1, 3, 4], [5, 6, 1]] => [[1, 4], [3, 0], [5, 1], [6, 0]]
+> [] => []
+> [[1, 5, 2], [1, 5, 7]] => [[1, 7], [5, 0]]
+--- py
+import heapq
+
+def skyline(buildings: list[list[int]]) -> list[list[int]]:
+    todo = sorted(buildings)
+    edges = sorted({x for left, right, _ in buildings for x in (left, right)})
+    out, heap, i = [], [], 0
+    for x in edges:
+        while i < len(todo) and todo[i][0] <= x:
+            _, right, height = todo[i]
+            heapq.heappush(heap, (-height, right))
+            i += 1
+        while heap and heap[0][1] <= x:
+            heapq.heappop(heap)
+        height = -heap[0][0] if heap else 0
+        if not out or out[-1][1] != height:
+            out.append([x, height])
+    return out
+--- cpp
+vector<vector<long long>> skyline(const vector<vector<long long>>& buildings) {
+    auto todo = buildings;
+    sort(todo.begin(), todo.end());
+    set<long long> edges;
+    for (auto& b : buildings) edges.insert({b[0], b[1]});
+    vector<vector<long long>> out;
+    priority_queue<pair<long long, long long>> heap;   // height, right edge
+    size_t i = 0;
+    for (long long x : edges) {
+        for (; i < todo.size() && todo[i][0] <= x; ++i) heap.push({todo[i][2], todo[i][1]});
+        while (!heap.empty() && heap.top().second <= x) heap.pop();
+        long long height = heap.empty() ? 0 : heap.top().first;
+        if (out.empty() || out.back()[1] != height) out.push_back({x, height});
+    }
+    return out;
+}
+--- rs
+use std::collections::{BTreeSet, BinaryHeap};
+
+pub fn skyline(buildings: &[Vec<i64>]) -> Vec<Vec<i64>> {
+    let mut todo = buildings.to_vec();
+    todo.sort();
+    let edges: BTreeSet<i64> = buildings.iter().flat_map(|b| [b[0], b[1]]).collect();
+    let mut out: Vec<Vec<i64>> = Vec::new();
+    let mut heap = BinaryHeap::new(); // (height, right edge)
+    let mut i = 0;
+    for x in edges {
+        while i < todo.len() && todo[i][0] <= x {
+            heap.push((todo[i][2], todo[i][1]));
+            i += 1;
+        }
+        while heap.peek().is_some_and(|&(_, right)| right <= x) {
+            heap.pop();
+        }
+        let height = heap.peek().map_or(0, |top| top.0);
+        if out.last().is_none_or(|last| last[1] != height) {
+            out.push(vec![x, height]);
+        }
+    }
+    out
+}
+=== 05a | Easy | Smash the two heaviest | last_weight(weights: int[]) -> int
+Again and again, take the two heaviest weights. If they are equal, both disappear. Otherwise they are replaced by their difference. Return the last weight left, or 0 if none is.
+? You need the two largest values of a set that keeps changing.
+? Use a max-heap. In Python, push negated values.
+! O(n log n) time, O(n) space
+> [2, 7, 4, 1, 8, 1] => 1
+> [3, 3] => 0
+> [5] => 5
+> [] => 0
+> [10, 4, 2] => 4
+--- py
+import heapq
+
+def last_weight(weights: list[int]) -> int:
+    heap = [-w for w in weights]
+    heapq.heapify(heap)
+    while len(heap) > 1:
+        a, b = -heapq.heappop(heap), -heapq.heappop(heap)
+        if a != b:
+            heapq.heappush(heap, b - a)
+    return -heap[0] if heap else 0
+--- cpp
+long long lastWeight(const vector<long long>& weights) {
+    priority_queue<long long> heap(weights.begin(), weights.end());
+    while (heap.size() > 1) {
+        long long a = heap.top(); heap.pop();
+        long long b = heap.top(); heap.pop();
+        if (a != b) heap.push(a - b);
+    }
+    return heap.empty() ? 0 : heap.top();
+}
+--- rs
+use std::collections::BinaryHeap;
+
+pub fn last_weight(weights: &[i64]) -> i64 {
+    let mut heap: BinaryHeap<i64> = weights.iter().copied().collect();
+    while heap.len() > 1 {
+        let (a, b) = (heap.pop().unwrap(), heap.pop().unwrap());
+        if a != b {
+            heap.push(a - b);
+        }
+    }
+    heap.pop().unwrap_or(0)
+}
+=== 05b | Hard | Running median | running_median(nums: int[]) -> int[]
+Numbers arrive one at a time. After each one, report twice the median of everything so far, which keeps every answer a whole number. With an odd count, that is twice the middle value. With an even count, it is the sum of the two middle values.
+? You only ever need the middle. Can you avoid keeping both halves fully sorted?
+? Keep the lower half in a max-heap and the upper half in a min-heap, and never let their sizes differ by more than one.
+! O(log n) time per number, O(n) space
+> [5, 2, 8] => [10, 7, 10]
+> [1, 1, 1, 1] => [2, 2, 2, 2]
+> [3] => [6]
+> [] => []
+> [4, 3, 2, 1] => [8, 7, 6, 5]
+--- py
+import heapq
+
+def running_median(nums: list[int]) -> list[int]:
+    low, high, out = [], [], []            # low holds negated values
+    for x in nums:
+        heapq.heappush(low, -x)
+        heapq.heappush(high, -heapq.heappop(low))
+        if len(high) > len(low):
+            heapq.heappush(low, -heapq.heappop(high))
+        out.append(-2 * low[0] if len(low) > len(high) else high[0] - low[0])
+    return out
+--- cpp
+vector<long long> runningMedian(const vector<long long>& nums) {
+    priority_queue<long long> low;
+    priority_queue<long long, vector<long long>, greater<>> high;
+    vector<long long> out;
+    for (long long x : nums) {
+        low.push(x);
+        high.push(low.top());
+        low.pop();
+        if (high.size() > low.size()) {
+            low.push(high.top());
+            high.pop();
+        }
+        out.push_back(low.size() > high.size() ? 2 * low.top() : low.top() + high.top());
+    }
+    return out;
+}
+--- rs
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+pub fn running_median(nums: &[i64]) -> Vec<i64> {
+    let mut low = BinaryHeap::new();
+    let mut high = BinaryHeap::new();
+    let mut out = Vec::new();
+    for &x in nums {
+        low.push(x);
+        high.push(Reverse(low.pop().unwrap()));
+        if high.len() > low.len() {
+            low.push(high.pop().unwrap().0);
+        }
+        let a = *low.peek().unwrap();
+        let b = if low.len() > high.len() { a } else { high.peek().unwrap().0 };
+        out.push(a + b);
+    }
+    out
+}
+=== 06a | Easy | Count the cache hits | cache_hits(requests: int[], capacity: int) -> int
+A cache holds up to capacity keys and evicts the least recently used one when it is full. Given the keys requested in order, return how many requests find their key already cached. A slow scan is fine here. The point is to get the rules right.
+? Keep the keys in a list, oldest first. What happens to a key when it is requested again?
+? On a hit, move the key to the end. On a miss, drop the first key if the list is full, then append. Check capacity 0.
+! O(n · capacity) time with a list. The core problem makes each step O(1)
+> [1, 2, 1, 3, 2], 2 => 1
+> [1, 1, 1], 1 => 2
+> [1, 2, 3, 1, 2, 3], 3 => 3
+> [1, 1], 0 => 0
+> [], 4 => 0
+--- py
+def cache_hits(requests: list[int], capacity: int) -> int:
+    cached: list[int] = []                 # oldest first
+    hits = 0
+    for key in requests:
+        if key in cached:
+            hits += 1
+            cached.remove(key)
+        elif len(cached) == capacity:
+            if capacity == 0:
+                continue
+            cached.pop(0)
+        cached.append(key)
+    return hits
+--- cpp
+long long cacheHits(const vector<long long>& requests, long long capacity) {
+    vector<long long> cached;                      // oldest first
+    long long hits = 0;
+    for (long long key : requests) {
+        auto it = find(cached.begin(), cached.end(), key);
+        if (it != cached.end()) {
+            ++hits;
+            cached.erase(it);
+        } else if ((long long)cached.size() == capacity) {
+            if (capacity == 0) continue;
+            cached.erase(cached.begin());
+        }
+        cached.push_back(key);
+    }
+    return hits;
+}
+--- rs
+pub fn cache_hits(requests: &[i64], capacity: i64) -> i64 {
+    let capacity = capacity as usize;
+    let mut cached: Vec<i64> = Vec::new(); // oldest first
+    let mut hits = 0;
+    for &key in requests {
+        if let Some(i) = cached.iter().position(|&k| k == key) {
+            hits += 1;
+            cached.remove(i);
+        } else if cached.len() == capacity {
+            if capacity == 0 {
+                continue;
+            }
+            cached.remove(0);
+        }
+        cached.push(key);
+    }
+    hits
+}
+=== 06b | Hard | Least frequently used cache | run_lfu(capacity: int, ops: int[][]) -> int[]
+Build a cache that evicts the key used the fewest times, and the least recently used among those if there is a tie. An operation is [0, key] for get or [1, key, value] for put. Both count as a use, and an evicted key starts again from zero. Return the result of every get, with -1 for a miss.
+? Group the keys by how often they were used, and keep each group in order of last use.
+? Track the smallest count that has any keys. It rises by one when you empty that group with a use, and drops to 1 on every new key. That makes each step O(1).
+! O(1) per operation, O(capacity) space. An ordered set gives O(log n) and is quicker to write
+> 2, [[1,1,10],[1,2,20],[0,1],[1,3,30],[0,2],[0,3]] => [10, -1, 30]
+> 2, [[1,1,1],[1,2,2],[0,1],[0,2],[1,3,3],[0,1],[0,2]] => [1, 2, -1, 2]
+> 0, [[1,1,1],[0,1]] => [-1]
+> 1, [[1,1,1],[1,1,5],[0,1],[1,2,2],[0,1],[0,2]] => [5, -1, 2]
+> 3, [] => []
+--- py
+from collections import OrderedDict, defaultdict
+
+def run_lfu(capacity: int, ops: list[list[int]]) -> list[int]:
+    value: dict[int, int] = {}
+    uses: dict[int, int] = {}
+    groups: dict[int, OrderedDict] = defaultdict(OrderedDict)   # uses -> keys, oldest first
+    least = 0
+    out = []
+
+    def touch(key: int) -> None:
+        nonlocal least
+        n = uses[key]
+        del groups[n][key]
+        if not groups[n] and least == n:
+            least = n + 1
+        uses[key] = n + 1
+        groups[n + 1][key] = None
+
+    for op, key, *rest in ops:
+        if op == 0:
+            if key in value:
+                touch(key)
+            out.append(value.get(key, -1))
+        elif key in value:
+            value[key] = rest[0]
+            touch(key)
+        elif capacity > 0:
+            if len(value) == capacity:
+                old, _ = groups[least].popitem(last=False)
+                del value[old], uses[old]
+            value[key], uses[key], least = rest[0], 1, 1
+            groups[1][key] = None
+    return out
+--- cpp
+vector<long long> runLfu(long long capacity, const vector<vector<long long>>& ops) {
+    struct Entry { long long value, uses; list<long long>::iterator where; };
+    unordered_map<long long, Entry> entries;
+    unordered_map<long long, list<long long>> groups;   // uses -> keys, oldest first
+    long long least = 0;
+    vector<long long> out;
+
+    auto touch = [&](long long key) {
+        Entry& e = entries[key];
+        auto& from = groups[e.uses];
+        auto& to = groups[e.uses + 1];
+        to.splice(to.end(), from, e.where);
+        if (from.empty() && least == e.uses) ++least;
+        ++e.uses;
+    };
+    for (auto& op : ops) {
+        long long key = op[1];
+        auto it = entries.find(key);
+        if (op[0] == 0) {
+            out.push_back(it == entries.end() ? -1 : it->second.value);
+            if (it != entries.end()) touch(key);
+        } else if (it != entries.end()) {
+            it->second.value = op[2];
+            touch(key);
+        } else if (capacity > 0) {
+            if ((long long)entries.size() == capacity) {
+                entries.erase(groups[least].front());
+                groups[least].pop_front();
+            }
+            least = 1;
+            groups[1].push_back(key);
+            entries[key] = {op[2], 1, prev(groups[1].end())};
+        }
+    }
+    return out;
+}
+--- rs
+use std::collections::{BTreeSet, HashMap};
+
+/// Uses an ordered set of (uses, last used, key), so each step is O(log n).
+pub fn run_lfu(capacity: i64, ops: &[Vec<i64>]) -> Vec<i64> {
+    let mut entries: HashMap<i64, (i64, i64, usize)> = HashMap::new(); // value, uses, last used
+    let mut order: BTreeSet<(i64, usize, i64)> = BTreeSet::new();
+    let mut out = Vec::new();
+    for (now, op) in ops.iter().enumerate() {
+        let key = op[1];
+        if let Some((value, uses, last)) = entries.get_mut(&key) {
+            if op[0] == 0 {
+                out.push(*value);
+            } else {
+                *value = op[2];
+            }
+            order.remove(&(*uses, *last, key));
+            *uses += 1;
+            *last = now;
+            order.insert((*uses, now, key));
+        } else if op[0] == 0 {
+            out.push(-1);
+        } else if capacity > 0 {
+            if entries.len() as i64 == capacity {
+                let (_, _, old) = order.pop_first().unwrap();
+                entries.remove(&old);
+            }
+            entries.insert(key, (op[2], 1, now));
+            order.insert((1, now, key));
+        }
+    }
+    out
+}
+=== 07a | Easy | Depth of a reporting chain | tree_height(parents: int[]) -> int
+A tree has nodes numbered from 0, and parents[i] is the parent of node i, with -1 for the root. Parents may come later in the list than their children. Return the number of nodes on the longest path from the root down to a leaf.
+? The depth of a node is one more than the depth of its parent.
+? Remember each depth once you know it. A chain of 100,000 nodes will break plain recursion in some languages, so consider a child list and BFS from the root.
+! O(n) time, O(n) space
+> [-1, 0, 0, 1] => 3
+> [-1] => 1
+> [1, 2, -1] => 3
+> [3, 3, 3, -1] => 2
+> [] => 0
+--- py
+def tree_height(parents: list[int]) -> int:
+    children: list[list[int]] = [[] for _ in parents]
+    level = []
+    for node, parent in enumerate(parents):
+        if parent == -1:
+            level.append(node)
+        else:
+            children[parent].append(node)
+    height = 0
+    while level:
+        height += 1
+        level = [child for node in level for child in children[node]]
+    return height
+--- cpp
+long long treeHeight(const vector<long long>& parents) {
+    vector<vector<int>> children(parents.size());
+    vector<int> level;
+    for (size_t node = 0; node < parents.size(); ++node) {
+        if (parents[node] == -1) level.push_back(node);
+        else children[parents[node]].push_back(node);
+    }
+    long long height = 0;
+    for (; !level.empty(); ++height) {
+        vector<int> next;
+        for (int node : level) next.insert(next.end(), children[node].begin(), children[node].end());
+        level = std::move(next);
+    }
+    return height;
+}
+--- rs
+pub fn tree_height(parents: &[i64]) -> i64 {
+    let mut children = vec![Vec::new(); parents.len()];
+    let mut level = Vec::new();
+    for (node, &parent) in parents.iter().enumerate() {
+        if parent == -1 {
+            level.push(node);
+        } else {
+            children[parent as usize].push(node);
+        }
+    }
+    let mut height = 0;
+    while !level.is_empty() {
+        height += 1;
+        level = level.iter().flat_map(|&node| children[node].clone()).collect();
+    }
+    height
+}
+=== 07b | Hard | Heaviest path in a tree | heaviest_path(values: int[], left: int[], right: int[]) -> int
+Node i of a binary tree has a value, which may be negative, and children left[i] and right[i], with -1 for no child. Node 0 is the root and the tree has at least one node. Return the largest sum along any path that joins two nodes, or a single node. A path uses each node at most once and doesn't have to touch the root.
+? As in the core problem, separate what a node reports upwards from what it records.
+? A child whose best downward sum is negative should be ignored: clamp it to 0. The value at the node itself can't be skipped, so start the best answer at minus infinity, not 0.
+! O(n) time, O(h) stack space
+> [1, 2, 3], [1, -1, -1], [2, -1, -1] => 6
+> [-10, 9, 20, 15, 7], [1, -1, 3, -1, -1], [2, -1, 4, -1, -1] => 42
+> [-3], [-1], [-1] => -3
+> [2, -1], [1, -1], [-1, -1] => 2
+> [-2, -5, -1], [1, -1, -1], [2, -1, -1] => -1
+--- py
+def heaviest_path(values: list[int], left: list[int], right: list[int]) -> int:
+    best = values[0]
+    def down(i: int) -> int:
+        nonlocal best
+        if i == -1:
+            return 0
+        l, r = max(0, down(left[i])), max(0, down(right[i]))
+        best = max(best, values[i] + l + r)
+        return values[i] + max(l, r)
+    down(0)
+    return best
+--- cpp
+long long heaviestPath(const vector<long long>& values, const vector<long long>& left, const vector<long long>& right) {
+    long long best = values[0];
+    function<long long(long long)> down = [&](long long i) -> long long {
+        if (i == -1) return 0;
+        long long l = max(0LL, down(left[i])), r = max(0LL, down(right[i]));
+        best = max(best, values[i] + l + r);
+        return values[i] + max(l, r);
+    };
+    down(0);
+    return best;
+}
+--- rs
+pub fn heaviest_path(values: &[i64], left: &[i64], right: &[i64]) -> i64 {
+    fn down(i: i64, tree: (&[i64], &[i64], &[i64]), best: &mut i64) -> i64 {
+        if i == -1 {
+            return 0;
+        }
+        let (value, i) = (tree.0[i as usize], i as usize);
+        let l = down(tree.1[i], tree, best).max(0);
+        let r = down(tree.2[i], tree, best).max(0);
+        *best = (*best).max(value + l + r);
+        value + l.max(r)
+    }
+    let mut best = values[0];
+    down(0, (values, left, right), &mut best);
+    best
+}
+=== 08a | Easy | First completions | complete(words: str[], prefix: str) -> str[]
+Return up to three words that start with the prefix, in alphabetical order and without repeats.
+? A sorted list puts all words with the same prefix next to each other.
+? Sort, find the first word that is not less than the prefix by binary search, then read forward. When would a trie be better?
+! O(n log n) to sort once, then O(log n) per lookup
+> ["car", "cat", "dog", "cab", "care"], "ca" => ["cab", "car", "care"]
+> ["dog"], "cat" => []
+> ["a", "a", "ab"], "a" => ["a", "ab"]
+> [], "x" => []
+> ["b", "a"], "" => ["a", "b"]
+--- py
+from bisect import bisect_left
+
+def complete(words: list[str], prefix: str) -> list[str]:
+    ordered = sorted(set(words))
+    i = bisect_left(ordered, prefix)
+    return [w for w in ordered[i:i + 3] if w.startswith(prefix)]
+--- cpp
+vector<string> complete(const vector<string>& words, const string& prefix) {
+    set<string> ordered(words.begin(), words.end());
+    vector<string> out;
+    for (auto it = ordered.lower_bound(prefix);
+         it != ordered.end() && out.size() < 3 && it->starts_with(prefix); ++it)
+        out.push_back(*it);
+    return out;
+}
+--- rs
+use std::collections::BTreeSet;
+
+pub fn complete(words: &[String], prefix: &str) -> Vec<String> {
+    let ordered: BTreeSet<&String> = words.iter().collect();
+    ordered
+        .into_iter()
+        .skip_while(|w| w.as_str() < prefix)
+        .take_while(|w| w.starts_with(prefix))
+        .take(3)
+        .cloned()
+        .collect()
+}
+=== 08b | Hard | Queens that don't attack | count_queens(n: int) -> int
+Return the number of ways to place n queens on an n by n chessboard so that no two share a row, a column or a diagonal.
+? Place one queen per row. What do you need to remember about the rows above?
+? The columns used and both sets of diagonals. Cells on one diagonal share r + c, and on the other they share r − c.
+! O(n!) time in the worst case, O(n) space
+> 4 => 2
+> 1 => 1
+> 2 => 0
+> 6 => 4
+> 8 => 92
+--- py
+def count_queens(n: int) -> int:
+    cols, up, down = set(), set(), set()
+    def place(r: int) -> int:
+        if r == n:
+            return 1
+        total = 0
+        for c in range(n):
+            if c in cols or r + c in up or r - c in down:
+                continue
+            cols.add(c); up.add(r + c); down.add(r - c)
+            total += place(r + 1)
+            cols.remove(c); up.remove(r + c); down.remove(r - c)
+        return total
+    return place(0)
+--- cpp
+long long countQueens(long long n) {
+    vector<char> cols(n), up(2 * n), down(2 * n);
+    function<long long(int)> place = [&](int r) -> long long {
+        if (r == n) return 1;
+        long long total = 0;
+        for (int c = 0; c < n; ++c) {
+            if (cols[c] || up[r + c] || down[r - c + n]) continue;
+            cols[c] = up[r + c] = down[r - c + n] = 1;
+            total += place(r + 1);
+            cols[c] = up[r + c] = down[r - c + n] = 0;
+        }
+        return total;
+    };
+    return place(0);
+}
+--- rs
+pub fn count_queens(n: i64) -> i64 {
+    // each mask has a bit set for every column attacked in this row
+    fn place(row: i64, n: i64, cols: u32, left: u32, right: u32) -> i64 {
+        if row == n {
+            return 1;
+        }
+        let mut total = 0;
+        for c in 0..n {
+            let bit = 1 << c;
+            if (cols | left | right) & bit == 0 {
+                total += place(row + 1, n, cols | bit, (left | bit) << 1, (right | bit) >> 1);
+            }
+        }
+        total
+    }
+    place(0, n, 0, 0, 0)
+}
+=== 09a | Easy | Count the islands | count_islands(grid: int[][]) -> int
+In the grid, 1 is land and 0 is water. Land cells that touch up, down, left or right belong to the same island. Return the number of islands.
+? When you meet land you haven't visited, you have found a new island. What must happen before you move on?
+? Visit the whole island with BFS or DFS, marking cells as you add them to the queue.
+! O(R · C) time and space
+> [[1, 1, 0], [0, 0, 0], [0, 1, 1]] => 2
+> [[1, 0], [0, 1]] => 2
+> [[0, 0]] => 0
+> [[1]] => 1
+> [[1, 1, 1], [1, 0, 1], [1, 1, 1]] => 1
+--- py
+def count_islands(grid: list[list[int]]) -> int:
+    rows, cols = len(grid), len(grid[0])
+    seen, islands = set(), 0
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == 0 or (r, c) in seen:
+                continue
+            islands += 1
+            seen.add((r, c))
+            stack = [(r, c)]
+            while stack:
+                y, x = stack.pop()
+                for cell in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if 0 <= cell[0] < rows and 0 <= cell[1] < cols and grid[cell[0]][cell[1]] and cell not in seen:
+                        seen.add(cell)
+                        stack.append(cell)
+    return islands
+--- cpp
+long long countIslands(const vector<vector<long long>>& grid) {
+    auto land = grid;
+    int rows = grid.size(), cols = grid[0].size();
+    function<void(int, int)> sink = [&](int r, int c) {
+        if (r < 0 || r >= rows || c < 0 || c >= cols || land[r][c] == 0) return;
+        land[r][c] = 0;
+        sink(r + 1, c); sink(r - 1, c); sink(r, c + 1); sink(r, c - 1);
+    };
+    long long islands = 0;
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < cols; ++c)
+            if (land[r][c]) {
+                ++islands;
+                sink(r, c);
+            }
+    return islands;
+}
+--- rs
+pub fn count_islands(grid: &[Vec<i64>]) -> i64 {
+    let mut land = grid.to_vec();
+    let mut islands = 0;
+    for r in 0..land.len() {
+        for c in 0..land[0].len() {
+            if land[r][c] == 0 {
+                continue;
+            }
+            islands += 1;
+            let mut stack = vec![(r, c)];
+            while let Some((y, x)) = stack.pop() {
+                match land.get_mut(y).and_then(|row| row.get_mut(x)) {
+                    Some(cell) if *cell == 1 => *cell = 0,
+                    _ => continue,
+                }
+                stack.extend([(y + 1, x), (y.wrapping_sub(1), x), (y, x + 1), (y, x.wrapping_sub(1))]);
+            }
+        }
+    }
+    islands
+}
+=== 09b | Hard | Shortest path through walls | shortest_path(grid: int[][], breaks: int) -> int
+Walk from the top left cell to the bottom right one, moving up, down, left or right. A 1 is a wall, and you may break through at most the given number of walls. Return the fewest steps, or -1 if it can't be done. The start and end cells are open.
+? Reaching a cell first isn't always best. You might arrive later with more breaks left.
+? Make the state (cell, breaks left). To save memory, store the most breaks left seen at each cell, and skip an arrival that has no more than that.
+! O(R · C · breaks) time and space
+> [[0, 0, 0], [1, 1, 0], [0, 0, 0], [0, 1, 1], [0, 0, 0]], 1 => 6
+> [[0, 1, 1], [1, 1, 1], [1, 0, 0]], 1 => -1
+> [[0]], 0 => 0
+> [[0, 0, 0], [1, 1, 0], [0, 0, 0], [0, 1, 1], [0, 0, 0]], 0 => 10
+> [[0, 1], [1, 0]], 1 => 2
+--- py
+from collections import deque
+
+def shortest_path(grid: list[list[int]], breaks: int) -> int:
+    rows, cols = len(grid), len(grid[0])
+    most_left = [[-1] * cols for _ in range(rows)]
+    most_left[0][0] = breaks
+    queue = deque([(0, 0, breaks, 0)])
+    while queue:
+        r, c, left, steps = queue.popleft()
+        if (r, c) == (rows - 1, cols - 1):
+            return steps
+        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= nr < rows and 0 <= nc < cols:
+                after = left - grid[nr][nc]
+                if after > most_left[nr][nc]:
+                    most_left[nr][nc] = after
+                    queue.append((nr, nc, after, steps + 1))
+    return -1
+--- cpp
+long long shortestPath(const vector<vector<long long>>& grid, long long breaks) {
+    int rows = grid.size(), cols = grid[0].size();
+    vector<vector<long long>> mostLeft(rows, vector<long long>(cols, -1));
+    mostLeft[0][0] = breaks;
+    queue<tuple<int, int, long long, int>> q;
+    q.push({0, 0, breaks, 0});
+    constexpr int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    while (!q.empty()) {
+        auto [r, c, left, steps] = q.front();
+        q.pop();
+        if (r == rows - 1 && c == cols - 1) return steps;
+        for (auto [dr, dc] : D) {
+            int nr = r + dr, nc = c + dc;
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+            long long after = left - grid[nr][nc];
+            if (after <= mostLeft[nr][nc]) continue;
+            mostLeft[nr][nc] = after;
+            q.push({nr, nc, after, steps + 1});
+        }
+    }
+    return -1;
+}
+--- rs
+use std::collections::VecDeque;
+
+pub fn shortest_path(grid: &[Vec<i64>], breaks: i64) -> i64 {
+    let (rows, cols) = (grid.len(), grid[0].len());
+    let mut most_left = vec![vec![-1; cols]; rows];
+    most_left[0][0] = breaks;
+    let mut queue = VecDeque::from([(0, 0, breaks, 0)]);
+    while let Some((r, c, left, steps)) = queue.pop_front() {
+        if (r, c) == (rows - 1, cols - 1) {
+            return steps;
+        }
+        for (dr, dc) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let (nr, nc) = (r.wrapping_add_signed(dr), c.wrapping_add_signed(dc));
+            if nr < rows && nc < cols {
+                let after = left - grid[nr][nc];
+                if after > most_left[nr][nc] {
+                    most_left[nr][nc] = after;
+                    queue.push_back((nr, nc, after, steps + 1));
+                }
+            }
+        }
+    }
+    -1
+}
+=== 10a | Easy | Can every task finish? | can_finish(n: int, deps: int[][]) -> bool
+Tasks are numbered from 0 to n − 1. A pair [a, b] means a needs b first. Return whether all tasks can be finished.
+? When is it impossible? Only when some tasks wait for each other in a circle.
+? Repeatedly finish any task with no unmet needs, and count how many you finish.
+! O(V + E) time and space
+> 2, [[1, 0]] => true
+> 2, [[1, 0], [0, 1]] => false
+> 3, [] => true
+> 4, [[1, 0], [2, 1], [3, 2], [1, 3]] => false
+> 0, [] => true
+--- py
+def can_finish(n: int, deps: list[list[int]]) -> bool:
+    dependents = [[] for _ in range(n)]
+    waiting = [0] * n
+    for task, needs in deps:
+        dependents[needs].append(task)
+        waiting[task] += 1
+    ready = [i for i in range(n) if waiting[i] == 0]
+    for task in ready:                     # the list grows while we walk it
+        for t in dependents[task]:
+            waiting[t] -= 1
+            if waiting[t] == 0:
+                ready.append(t)
+    return len(ready) == n
+--- cpp
+bool canFinish(long long n, const vector<vector<long long>>& deps) {
+    vector<vector<int>> dependents(n);
+    vector<int> waiting(n, 0), ready;
+    for (auto& d : deps) {
+        dependents[d[1]].push_back(d[0]);
+        ++waiting[d[0]];
+    }
+    for (int i = 0; i < n; ++i)
+        if (waiting[i] == 0) ready.push_back(i);
+    for (size_t i = 0; i < ready.size(); ++i)          // index, because ready grows
+        for (int t : dependents[ready[i]])
+            if (--waiting[t] == 0) ready.push_back(t);
+    return (long long)ready.size() == n;
+}
+--- rs
+pub fn can_finish(n: i64, deps: &[Vec<i64>]) -> bool {
+    let n = n as usize;
+    let mut dependents = vec![Vec::new(); n];
+    let mut waiting = vec![0; n];
+    for d in deps {
+        dependents[d[1] as usize].push(d[0] as usize);
+        waiting[d[0] as usize] += 1;
+    }
+    let mut ready: Vec<usize> = (0..n).filter(|&i| waiting[i] == 0).collect();
+    let mut done = 0;
+    while let Some(task) = ready.pop() {
+        done += 1;
+        for &t in &dependents[task] {
+            waiting[t] -= 1;
+            if waiting[t] == 0 {
+                ready.push(t);
+            }
+        }
+    }
+    done == n
+}

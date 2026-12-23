@@ -1,0 +1,1375 @@
+=== 10b | Hard | Fastest parallel build | build_time(times: int[], deps: int[][]) -> int
+Task i takes times[i] seconds, and a pair [a, b] means a can start only after b has finished. Any number of tasks can run at once. Return the earliest time at which everything is finished, or -1 if there is a cycle.
+? When can a task start? As soon as the last of its needs has finished.
+? Process tasks in topological order, and push each finish time forward to the tasks that depend on it.
+! O(V + E) time and space
+> [3, 2, 4], [[2, 0], [2, 1]] => 7
+> [5, 1, 1], [[1, 0], [2, 1]] => 7
+> [1, 1], [[0, 1], [1, 0]] => -1
+> [4, 9], [] => 9
+> [] , [] => 0
+--- py
+def build_time(times: list[int], deps: list[list[int]]) -> int:
+    n = len(times)
+    dependents = [[] for _ in range(n)]
+    waiting, start = [0] * n, [0] * n
+    for task, needs in deps:
+        dependents[needs].append(task)
+        waiting[task] += 1
+    ready = [i for i in range(n) if waiting[i] == 0]
+    done = finish = 0
+    while ready:
+        task = ready.pop()
+        done += 1
+        end = start[task] + times[task]
+        finish = max(finish, end)
+        for t in dependents[task]:
+            start[t] = max(start[t], end)
+            waiting[t] -= 1
+            if waiting[t] == 0:
+                ready.append(t)
+    return finish if done == n else -1
+--- cpp
+long long buildTime(const vector<long long>& times, const vector<vector<long long>>& deps) {
+    size_t n = times.size(), done = 0;
+    vector<vector<int>> dependents(n);
+    vector<int> waiting(n, 0), ready;
+    vector<long long> start(n, 0);
+    for (auto& d : deps) {
+        dependents[d[1]].push_back(d[0]);
+        ++waiting[d[0]];
+    }
+    for (size_t i = 0; i < n; ++i)
+        if (waiting[i] == 0) ready.push_back(i);
+    long long finish = 0;
+    while (!ready.empty()) {
+        int task = ready.back();
+        ready.pop_back();
+        ++done;
+        long long end = start[task] + times[task];
+        finish = max(finish, end);
+        for (int t : dependents[task]) {
+            start[t] = max(start[t], end);
+            if (--waiting[t] == 0) ready.push_back(t);
+        }
+    }
+    return done == n ? finish : -1;
+}
+--- rs
+pub fn build_time(times: &[i64], deps: &[Vec<i64>]) -> i64 {
+    let n = times.len();
+    let mut dependents = vec![Vec::new(); n];
+    let mut waiting = vec![0; n];
+    let mut start = vec![0; n];
+    for d in deps {
+        dependents[d[1] as usize].push(d[0] as usize);
+        waiting[d[0] as usize] += 1;
+    }
+    let mut ready: Vec<usize> = (0..n).filter(|&i| waiting[i] == 0).collect();
+    let (mut done, mut finish) = (0, 0);
+    while let Some(task) = ready.pop() {
+        done += 1;
+        let end = start[task] + times[task];
+        finish = finish.max(end);
+        for &t in &dependents[task] {
+            start[t] = end.max(start[t]);
+            waiting[t] -= 1;
+            if waiting[t] == 0 {
+                ready.push(t);
+            }
+        }
+    }
+    if done == n { finish } else { -1 }
+}
+=== 11a | Easy | Count the friend groups | count_groups(n: int, pairs: int[][]) -> int
+There are n people numbered from 0, and each pair [a, b] is a friendship. People are in the same group if a chain of friendships joins them. Return the number of groups.
+? Start with n groups of one person. When does a friendship reduce the number of groups?
+? Only when its two people have different roots. Write find first, then union.
+! Close to O(n + p) time for p pairs, O(n) space
+> 5, [[0, 1], [1, 2], [3, 4]] => 2
+> 3, [] => 3
+> 3, [[0, 1], [1, 0], [0, 0]] => 2
+> 4, [[0, 1], [2, 3], [1, 2]] => 1
+> 0, [] => 0
+--- py
+def count_groups(n: int, pairs: list[list[int]]) -> int:
+    parent = list(range(n))
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    groups = n
+    for a, b in pairs:
+        a, b = find(a), find(b)
+        if a != b:
+            parent[a] = b
+            groups -= 1
+    return groups
+--- cpp
+long long countGroups(long long n, const vector<vector<long long>>& pairs) {
+    vector<int> parent(n);
+    iota(parent.begin(), parent.end(), 0);
+    auto find = [&](int x) {
+        while (parent[x] != x) x = parent[x] = parent[parent[x]];
+        return x;
+    };
+    long long groups = n;
+    for (auto& p : pairs) {
+        int a = find(p[0]), b = find(p[1]);
+        if (a != b) {
+            parent[a] = b;
+            --groups;
+        }
+    }
+    return groups;
+}
+--- rs
+pub fn count_groups(n: i64, pairs: &[Vec<i64>]) -> i64 {
+    fn find(parent: &mut [usize], mut x: usize) -> usize {
+        while parent[x] != x {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+        }
+        x
+    }
+    let mut parent: Vec<usize> = (0..n as usize).collect();
+    let mut groups = n;
+    for p in pairs {
+        let a = find(&mut parent, p[0] as usize);
+        let b = find(&mut parent, p[1] as usize);
+        if a != b {
+            parent[a] = b;
+            groups -= 1;
+        }
+    }
+    groups
+}
+=== 11b | Hard | Islands as land appears | islands_over_time(rows: int, cols: int, adds: int[][]) -> int[]
+A grid starts as all water. Each [row, column] in adds turns one cell into land, and the same cell may be added twice. After each addition, report the number of islands, where land joins up, down, left and right.
+? A new cell adds one island. Then what can each of its neighbours do?
+? Each land neighbour with a different root merges two islands and takes one away. Number the cells row · cols + column.
+! Close to O(a) time for a additions after an O(R · C) set-up
+> 3, 3, [[0, 0], [0, 1], [1, 2], [2, 1]] => [1, 1, 2, 3]
+> 3, 3, [[0, 1], [1, 0], [1, 2], [2, 1], [1, 1]] => [1, 2, 3, 4, 1]
+> 1, 1, [[0, 0], [0, 0]] => [1, 1]
+> 2, 2, [] => []
+> 1, 3, [[0, 0], [0, 2], [0, 1]] => [1, 2, 1]
+--- py
+def islands_over_time(rows: int, cols: int, adds: list[list[int]]) -> list[int]:
+    parent: dict[tuple[int, int], tuple[int, int]] = {}
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    islands, out = 0, []
+    for r, c in adds:
+        if (r, c) not in parent:
+            parent[(r, c)] = (r, c)
+            islands += 1
+            for near in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                if near in parent:
+                    a, b = find(near), find((r, c))
+                    if a != b:
+                        parent[a] = b
+                        islands -= 1
+        out.append(islands)
+    return out
+--- cpp
+vector<long long> islandsOverTime(long long rows, long long cols, const vector<vector<long long>>& adds) {
+    vector<int> parent(rows * cols, -1);           // -1 is water
+    auto find = [&](int x) {
+        while (parent[x] != x) x = parent[x] = parent[parent[x]];
+        return x;
+    };
+    constexpr int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    vector<long long> out;
+    long long islands = 0;
+    for (auto& add : adds) {
+        int here = add[0] * cols + add[1];
+        if (parent[here] == -1) {
+            parent[here] = here;
+            ++islands;
+            for (auto [dr, dc] : D) {
+                long long r = add[0] + dr, c = add[1] + dc;
+                if (r < 0 || r >= rows || c < 0 || c >= cols || parent[r * cols + c] == -1) continue;
+                int a = find(r * cols + c), b = find(here);
+                if (a != b) {
+                    parent[a] = b;
+                    --islands;
+                }
+            }
+        }
+        out.push_back(islands);
+    }
+    return out;
+}
+--- rs
+pub fn islands_over_time(rows: i64, cols: i64, adds: &[Vec<i64>]) -> Vec<i64> {
+    fn find(parent: &mut [usize], mut x: usize) -> usize {
+        while parent[x] != x {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+        }
+        x
+    }
+    const WATER: usize = usize::MAX;
+    let mut parent = vec![WATER; (rows * cols) as usize];
+    let mut islands = 0;
+    let mut out = Vec::new();
+    for add in adds {
+        let here = (add[0] * cols + add[1]) as usize;
+        if parent[here] == WATER {
+            parent[here] = here;
+            islands += 1;
+            for (dr, dc) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let (r, c) = (add[0] + dr, add[1] + dc);
+                if r < 0 || r >= rows || c < 0 || c >= cols {
+                    continue;
+                }
+                let near = (r * cols + c) as usize;
+                if parent[near] == WATER {
+                    continue;
+                }
+                let (a, b) = (find(&mut parent, near), find(&mut parent, here));
+                if a != b {
+                    parent[a] = b;
+                    islands -= 1;
+                }
+            }
+        }
+        out.push(islands);
+    }
+    out
+}
+=== 12a | Medium | When has everyone heard? | broadcast_time(n: int, links: int[][], src: int) -> int
+A message starts at machine src. Each link [a, b, ms] carries it one way from a to b in that many milliseconds, and every machine forwards it at once on all its links. Return the time at which the last of the n machines gets the message, or -1 if some never do.
+? Each machine hears the message along its shortest path.
+? Run Dijkstra from src, then take the largest distance. Check that you reached n machines.
+! O(E log E) time, O(V + E) space
+> 4, [[1, 0, 1], [1, 2, 1], [2, 3, 1]], 1 => 2
+> 2, [[0, 1, 5]], 1 => -1
+> 3, [[0, 1, 10], [0, 2, 1], [2, 1, 2]], 0 => 3
+> 1, [], 0 => 0
+> 2, [[0, 1, 5], [0, 1, 3]], 0 => 3
+--- py
+import heapq
+
+def broadcast_time(n: int, links: list[list[int]], src: int) -> int:
+    adj = [[] for _ in range(n)]
+    for a, b, ms in links:
+        adj[a].append((b, ms))
+    heard: dict[int, int] = {}
+    heap = [(0, src)]
+    while heap:
+        t, u = heapq.heappop(heap)
+        if u in heard:
+            continue
+        heard[u] = t
+        for v, ms in adj[u]:
+            if v not in heard:
+                heapq.heappush(heap, (t + ms, v))
+    return max(heard.values()) if len(heard) == n else -1
+--- cpp
+long long broadcastTime(long long n, const vector<vector<long long>>& links, long long src) {
+    vector<vector<pair<int, long long>>> adj(n);
+    for (auto& l : links) adj[l[0]].push_back({(int)l[1], l[2]});
+    vector<char> heard(n, 0);
+    using Item = pair<long long, int>;
+    priority_queue<Item, vector<Item>, greater<>> heap;
+    heap.push({0, (int)src});
+    long long count = 0, last = 0;
+    while (!heap.empty()) {
+        auto [t, u] = heap.top();
+        heap.pop();
+        if (heard[u]) continue;
+        heard[u] = 1;
+        ++count;
+        last = t;                                  // times leave the heap in order
+        for (auto [v, ms] : adj[u])
+            if (!heard[v]) heap.push({t + ms, v});
+    }
+    return count == n ? last : -1;
+}
+--- rs
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+pub fn broadcast_time(n: i64, links: &[Vec<i64>], src: i64) -> i64 {
+    let mut adj = vec![Vec::new(); n as usize];
+    for l in links {
+        adj[l[0] as usize].push((l[1] as usize, l[2]));
+    }
+    let mut heard = vec![false; n as usize];
+    let mut heap = BinaryHeap::from([Reverse((0, src as usize))]);
+    let (mut count, mut last) = (0, 0);
+    while let Some(Reverse((t, u))) = heap.pop() {
+        if heard[u] {
+            continue;
+        }
+        heard[u] = true;
+        count += 1;
+        last = t; // times leave the heap in order
+        for &(v, ms) in &adj[u] {
+            if !heard[v] {
+                heap.push(Reverse((t + ms, v)));
+            }
+        }
+    }
+    if count == n { last } else { -1 }
+}
+=== 12b | Hard | Lowest high point | lowest_pass(heights: int[][]) -> int
+Each cell of the grid has a height. Walk from the top left to the bottom right, moving up, down, left or right. Return the smallest possible value for the highest cell on your route, counting both ends.
+? The cost of a path is its maximum, not its sum. Does Dijkstra still work?
+? Yes, because the cost never falls as a path gets longer. The new cost is max(cost so far, next height). Binary search with BFS and union-find both work too.
+! O(R · C · log(R · C)) time, O(R · C) space
+> [[0, 2], [1, 3]] => 3
+> [[1, 9, 1], [1, 9, 1], [1, 1, 1]] => 1
+> [[5]] => 5
+> [[1, 8, 2], [7, 9, 2], [3, 3, 1]] => 7
+> [[3, 1], [1, 2]] => 3
+--- py
+import heapq
+
+def lowest_pass(heights: list[list[int]]) -> int:
+    rows, cols = len(heights), len(heights[0])
+    heap, seen = [(heights[0][0], 0, 0)], {(0, 0)}
+    while True:
+        high, r, c = heapq.heappop(heap)
+        if (r, c) == (rows - 1, cols - 1):
+            return high
+        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                seen.add((nr, nc))
+                heapq.heappush(heap, (max(high, heights[nr][nc]), nr, nc))
+--- cpp
+long long lowestPass(const vector<vector<long long>>& heights) {
+    int rows = heights.size(), cols = heights[0].size();
+    vector<vector<char>> seen(rows, vector<char>(cols, 0));
+    using Item = tuple<long long, int, int>;
+    priority_queue<Item, vector<Item>, greater<>> heap;
+    heap.push({heights[0][0], 0, 0});
+    seen[0][0] = 1;
+    constexpr int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    while (true) {
+        auto [high, r, c] = heap.top();
+        heap.pop();
+        if (r == rows - 1 && c == cols - 1) return high;
+        for (auto [dr, dc] : D) {
+            int nr = r + dr, nc = c + dc;
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || seen[nr][nc]) continue;
+            seen[nr][nc] = 1;
+            heap.push({max(high, heights[nr][nc]), nr, nc});
+        }
+    }
+}
+--- rs
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+pub fn lowest_pass(heights: &[Vec<i64>]) -> i64 {
+    let (rows, cols) = (heights.len(), heights[0].len());
+    let mut seen = vec![vec![false; cols]; rows];
+    seen[0][0] = true;
+    let mut heap = BinaryHeap::from([Reverse((heights[0][0], 0, 0))]);
+    while let Some(Reverse((high, r, c))) = heap.pop() {
+        if (r, c) == (rows - 1, cols - 1) {
+            return high;
+        }
+        for (dr, dc) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let (nr, nc) = (r.wrapping_add_signed(dr), c.wrapping_add_signed(dc));
+            if nr < rows && nc < cols && !seen[nr][nc] {
+                seen[nr][nc] = true;
+                heap.push(Reverse((high.max(heights[nr][nc]), nr, nc)));
+            }
+        }
+    }
+    unreachable!("the grid is connected")
+}
+=== 13a | Easy | No two in a row | best_loot(amounts: int[]) -> int
+Pick values from the list so that no two picks are next to each other. Return the largest total. No value is negative, and picking nothing gives 0.
+? For the last value you either take it or leave it. What is left in each case?
+? best[i] = max(best[i − 1], best[i − 2] + amounts[i]). Only two earlier answers matter, so two variables are enough.
+! O(n) time, O(1) space
+> [2, 7, 9, 3, 1] => 12
+> [2, 1, 1, 2] => 4
+> [5] => 5
+> [] => 0
+> [4, 10, 3] => 10
+--- py
+def best_loot(amounts: list[int]) -> int:
+    before, best = 0, 0                    # best without and with the previous value allowed
+    for x in amounts:
+        before, best = best, max(best, before + x)
+    return best
+--- cpp
+long long bestLoot(const vector<long long>& amounts) {
+    long long before = 0, best = 0;
+    for (long long x : amounts) {
+        long long next = max(best, before + x);
+        before = best;
+        best = next;
+    }
+    return best;
+}
+--- rs
+pub fn best_loot(amounts: &[i64]) -> i64 {
+    let (mut before, mut best) = (0, 0);
+    for &x in amounts {
+        (before, best) = (best, best.max(before + x));
+    }
+    best
+}
+=== 13b | Hard | Fewest cuts into palindromes | fewest_cuts(s: str) -> int
+Cut the string into pieces that each read the same forwards and backwards. Return the fewest cuts needed. An empty string needs none.
+? Let cuts[i] be the answer for the first i characters. Which last pieces are possible?
+? You need to know quickly whether s[j..i] is a palindrome. Expand from every centre instead, and update cuts at the right end of each palindrome you find.
+! O(n²) time, O(n) space by expanding from centres
+> "aab" => 1
+> "abccba" => 0
+> "abcd" => 3
+> "" => 0
+> "noonabbad" => 2
+--- py
+def fewest_cuts(s: str) -> int:
+    n = len(s)
+    cuts = list(range(-1, n))              # cuts[i]: answer for the first i characters
+    for centre in range(n):
+        for lo, hi in ((centre, centre), (centre, centre + 1)):
+            while lo >= 0 and hi < n and s[lo] == s[hi]:
+                cuts[hi + 1] = min(cuts[hi + 1], cuts[lo] + 1)
+                lo, hi = lo - 1, hi + 1
+    return max(cuts[n], 0)
+--- cpp
+long long fewestCuts(const string& s) {
+    int n = s.size();
+    vector<int> cuts(n + 1);                       // cuts[i]: answer for the first i characters
+    iota(cuts.begin(), cuts.end(), -1);
+    for (int centre = 0; centre < n; ++centre)
+        for (int extra : {0, 1})
+            for (int lo = centre, hi = centre + extra; lo >= 0 && hi < n && s[lo] == s[hi]; --lo, ++hi)
+                cuts[hi + 1] = min(cuts[hi + 1], cuts[lo] + 1);
+    return max(cuts[n], 0);
+}
+--- rs
+pub fn fewest_cuts(s: &str) -> i64 {
+    let s = s.as_bytes();
+    let n = s.len();
+    let mut cuts: Vec<i64> = (-1..n as i64).collect(); // cuts[i]: answer for the first i bytes
+    for centre in 0..n {
+        for extra in [0, 1] {
+            let mut reach = 0;
+            while reach <= centre && centre + extra + reach < n
+                && s[centre - reach] == s[centre + extra + reach]
+            {
+                let (lo, hi) = (centre - reach, centre + extra + reach);
+                cuts[hi + 1] = cuts[hi + 1].min(cuts[lo] + 1);
+                reach += 1;
+            }
+        }
+    }
+    cuts[n].max(0)
+}
+=== 14a | Easy | Count the routes | count_routes(grid: int[][]) -> int
+Walk from the top left to the bottom right of a grid, moving only right or down. A 1 is blocked. Return the number of different routes.
+? From which cells can you arrive at a given cell?
+? routes[r][c] = routes above + routes to the left, or 0 if the cell is blocked. One row of memory is enough. Watch for a blocked start.
+! O(R · C) time, O(C) space
+> [[0, 0, 0], [0, 1, 0], [0, 0, 0]] => 2
+> [[0, 0], [0, 0]] => 2
+> [[1]] => 0
+> [[0]] => 1
+> [[0, 1], [1, 0]] => 0
+--- py
+def count_routes(grid: list[list[int]]) -> int:
+    routes = [1] + [0] * (len(grid[0]) - 1)
+    for row in grid:
+        for c, blocked in enumerate(row):
+            if blocked:
+                routes[c] = 0
+            elif c > 0:
+                routes[c] += routes[c - 1]
+    return routes[-1]
+--- cpp
+long long countRoutes(const vector<vector<long long>>& grid) {
+    vector<long long> routes(grid[0].size(), 0);
+    routes[0] = 1;
+    for (auto& row : grid)
+        for (size_t c = 0; c < row.size(); ++c) {
+            if (row[c]) routes[c] = 0;
+            else if (c > 0) routes[c] += routes[c - 1];
+        }
+    return routes.back();
+}
+--- rs
+pub fn count_routes(grid: &[Vec<i64>]) -> i64 {
+    let cols = grid[0].len();
+    let mut routes = vec![0; cols];
+    routes[0] = 1;
+    for row in grid {
+        for c in 0..cols {
+            if row[c] == 1 {
+                routes[c] = 0;
+            } else if c > 0 {
+                routes[c] += routes[c - 1];
+            }
+        }
+    }
+    routes[cols - 1]
+}
+=== 14b | Hard | Wildcard match | matches(text: str, pattern: str) -> bool
+In the pattern, ? stands for exactly one character and * for any run of characters, including none. Return whether the pattern matches the whole text.
+? Let ok[i][j] mean that the first i characters of the text match the first j of the pattern. Look at the last pattern character.
+? A * either matches nothing, which is ok[i][j − 1], or takes one more character, which is ok[i − 1][j]. Which entries of the first row are true?
+! O(m · n) time, O(n) space
+> "adceb", "*a*b" => true
+> "cb", "?a" => false
+> "", "*" => true
+> "", "?" => false
+> "acdcb", "a*c?b" => false
+> "aa", "a" => false
+--- py
+def matches(text: str, pattern: str) -> bool:
+    row = [True]                           # row[j]: "" against pattern[:j]
+    for p in pattern:
+        row.append(row[-1] and p == "*")
+    for ch in text:
+        new = [False]
+        for j, p in enumerate(pattern, 1):
+            if p == "*":
+                new.append(new[j - 1] or row[j])
+            else:
+                new.append(row[j - 1] and p in ("?", ch))
+        row = new
+    return row[-1]
+--- cpp
+bool matches(const string& text, const string& pattern) {
+    size_t n = pattern.size();
+    vector<char> row(n + 1, 0), next(n + 1, 0);
+    row[0] = 1;                                    // row[j]: "" against pattern[:j]
+    for (size_t j = 1; j <= n; ++j) row[j] = row[j - 1] && pattern[j - 1] == '*';
+    for (char ch : text) {
+        next[0] = 0;
+        for (size_t j = 1; j <= n; ++j) {
+            char p = pattern[j - 1];
+            next[j] = p == '*' ? (next[j - 1] || row[j]) : (row[j - 1] && (p == '?' || p == ch));
+        }
+        swap(row, next);
+    }
+    return row[n];
+}
+--- rs
+pub fn matches(text: &str, pattern: &str) -> bool {
+    let pattern = pattern.as_bytes();
+    let n = pattern.len();
+    let mut row = vec![false; n + 1]; // row[j]: "" against pattern[..j]
+    row[0] = true;
+    for j in 1..=n {
+        row[j] = row[j - 1] && pattern[j - 1] == b'*';
+    }
+    for ch in text.bytes() {
+        let mut next = vec![false; n + 1];
+        for j in 1..=n {
+            next[j] = match pattern[j - 1] {
+                b'*' => next[j - 1] || row[j],
+                p => row[j - 1] && (p == b'?' || p == ch),
+            };
+        }
+        row = next;
+    }
+    row[n]
+}
+=== 15a | Easy | A small ledger | ledger(commands: str[]) -> str[]
+Process commands in order and return one line of output for each. "OPEN name" opens an account with 0 and prints ok, or exists if it is already open. "DEPOSIT name amount" adds to it and prints the new balance. "BALANCE name" prints the balance. For an account that isn't open, the last two print missing.
+? Split each command on spaces. A map from name to balance is all the state you need.
+? Keep reading the command apart from acting on it. In the stretch problem you will be glad you did.
+! O(1) per command, O(accounts) space
+> ["OPEN a", "DEPOSIT a 50", "DEPOSIT a 25", "BALANCE a"] => ["ok", "50", "75", "75"]
+> ["BALANCE a", "OPEN a", "OPEN a"] => ["missing", "ok", "exists"]
+> ["DEPOSIT z 5"] => ["missing"]
+> [] => []
+> ["OPEN a", "OPEN b", "DEPOSIT b 7", "BALANCE a"] => ["ok", "ok", "7", "0"]
+--- py
+def ledger(commands: list[str]) -> list[str]:
+    balance: dict[str, int] = {}
+    out = []
+    for line in commands:
+        op, name, *rest = line.split()
+        if op == "OPEN":
+            out.append("exists" if name in balance else "ok")
+            balance.setdefault(name, 0)
+        elif name not in balance:
+            out.append("missing")
+        else:
+            if op == "DEPOSIT":
+                balance[name] += int(rest[0])
+            out.append(str(balance[name]))
+    return out
+--- cpp
+vector<string> ledger(const vector<string>& commands) {
+    unordered_map<string, long long> balance;
+    vector<string> out;
+    for (auto& line : commands) {
+        istringstream in(line);
+        string op, name;
+        in >> op >> name;
+        auto it = balance.find(name);
+        if (op == "OPEN") {
+            out.push_back(it == balance.end() ? "ok" : "exists");
+            balance.emplace(name, 0);
+        } else if (it == balance.end()) {
+            out.push_back("missing");
+        } else {
+            long long amount = 0;
+            if (op == "DEPOSIT") in >> amount;
+            it->second += amount;
+            out.push_back(to_string(it->second));
+        }
+    }
+    return out;
+}
+--- rs
+use std::collections::HashMap;
+
+pub fn ledger(commands: &[String]) -> Vec<String> {
+    let mut balance: HashMap<&str, i64> = HashMap::new();
+    let mut out = Vec::new();
+    for line in commands {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let reply = match (parts[0], balance.get_mut(parts[1])) {
+            ("OPEN", Some(_)) => "exists".to_string(),
+            ("OPEN", None) => {
+                balance.insert(parts[1], 0);
+                "ok".to_string()
+            }
+            (_, None) => "missing".to_string(),
+            ("DEPOSIT", Some(amount)) => {
+                *amount += parts[2].parse::<i64>().unwrap();
+                amount.to_string()
+            }
+            (_, Some(amount)) => amount.to_string(),
+        };
+        out.push(reply);
+    }
+    out
+}
+=== 15b | Hard | A bank with delayed cashback | bank(commands: str[]) -> str[]
+Every command starts with a time, and times never go down. "t DEPOSIT name amount" opens the account if needed and prints the new balance. "t PAY name amount" takes the money and prints the new balance, and 100 time units later the account gets back 2% of the amount, rounded down. "t MOVE from to amount" transfers and prints the new balance of from. "t TOP n" prints up to n accounts that have sent the most through PAY and MOVE, as "name(total)" joined by commas, largest first and then by name. PAY and MOVE print fail, and change nothing, if an account doesn't exist, the money isn't there, or MOVE names the same account twice. Cashback due at time t arrives before any command at time t.
+? Cashback is a scheduled event. Where should pending events live, and when do you apply them?
+? Keep them in a queue, and apply everything that is due before each command. They are created in time order, so you don't even need a heap.
+? Keep a separate total of money sent for TOP. Cashback changes the balance, not that total.
+! O(1) amortised per command, plus O(a log a) for TOP over a accounts
+> ["1 DEPOSIT a 1000", "2 PAY a 500", "101 DEPOSIT a 0", "102 DEPOSIT a 0"] => ["1000", "500", "500", "510"]
+> ["1 DEPOSIT a 100", "2 DEPOSIT b 50", "3 MOVE a b 30", "4 PAY b 80", "5 TOP 5"] => ["100", "50", "70", "0", "b(80),a(30)"]
+> ["1 PAY x 5", "2 DEPOSIT a 10", "3 PAY a 11", "4 MOVE a a 1", "5 MOVE a z 1", "6 TOP 1"] => ["fail", "10", "fail", "fail", "fail", "a(0)"]
+> ["1 DEPOSIT b 9", "1 DEPOSIT a 9", "2 TOP 2"] => ["9", "9", "a(0),b(0)"]
+> [] => []
+--- py
+from collections import deque
+
+def bank(commands: list[str]) -> list[str]:
+    balance: dict[str, int] = {}
+    sent: dict[str, int] = {}
+    pending: deque[tuple[int, str, int]] = deque()
+
+    def withdraw(name: str, amount: int) -> bool:
+        if balance.get(name, -1) < amount:
+            return False
+        balance[name] -= amount
+        sent[name] += amount
+        return True
+
+    def run(now: int, op: str, args: list[str]) -> str:
+        if op == "TOP":
+            ranked = sorted(sent.items(), key=lambda kv: (-kv[1], kv[0]))
+            return ",".join(f"{name}({total})" for name, total in ranked[:int(args[0])])
+        name, amount = args[0], int(args[-1])
+        if op == "DEPOSIT":
+            balance[name] = balance.get(name, 0) + amount
+            sent.setdefault(name, 0)
+        elif op == "PAY":
+            if not withdraw(name, amount):
+                return "fail"
+            pending.append((now + 100, name, amount * 2 // 100))
+        else:
+            to = args[1]
+            if to == name or to not in balance or not withdraw(name, amount):
+                return "fail"
+            balance[to] += amount
+        return str(balance[name])
+
+    out = []
+    for line in commands:
+        time, op, *args = line.split()
+        while pending and pending[0][0] <= int(time):
+            _, name, amount = pending.popleft()
+            balance[name] += amount
+        out.append(run(int(time), op, args))
+    return out
+--- cpp
+vector<string> bank(const vector<string>& commands) {
+    struct Account { long long balance = 0, sent = 0; };
+    struct Cashback { long long due; string name; long long amount; };
+    map<string, Account> accounts;                 // sorted, so ties in TOP are easy
+    queue<Cashback> pending;
+
+    auto withdraw = [&](const string& name, long long amount) {
+        auto it = accounts.find(name);
+        if (it == accounts.end() || it->second.balance < amount) return false;
+        it->second.balance -= amount;
+        it->second.sent += amount;
+        return true;
+    };
+    auto top = [&](size_t n) {
+        vector<pair<long long, string>> ranked;
+        for (auto& [name, a] : accounts) ranked.push_back({-a.sent, name});
+        sort(ranked.begin(), ranked.end());
+        string text;
+        for (size_t i = 0; i < min(n, ranked.size()); ++i)
+            text += (i ? "," : "") + ranked[i].second + "(" + to_string(-ranked[i].first) + ")";
+        return text;
+    };
+
+    vector<string> out;
+    for (auto& line : commands) {
+        istringstream in(line);
+        long long now, amount;
+        string op, name, to;
+        in >> now >> op;
+        while (!pending.empty() && pending.front().due <= now) {
+            accounts[pending.front().name].balance += pending.front().amount;
+            pending.pop();
+        }
+        bool ok = true;
+        if (op == "TOP") {
+            in >> amount;
+            out.push_back(top(amount));
+            continue;
+        }
+        in >> name;
+        if (op == "DEPOSIT") {
+            in >> amount;
+            accounts[name].balance += amount;
+        } else if (op == "PAY") {
+            in >> amount;
+            ok = withdraw(name, amount);
+            if (ok) pending.push({now + 100, name, amount * 2 / 100});
+        } else {
+            in >> to >> amount;
+            ok = to != name && accounts.count(to) && withdraw(name, amount);
+            if (ok) accounts[to].balance += amount;
+        }
+        out.push_back(ok ? to_string(accounts[name].balance) : "fail");
+    }
+    return out;
+}
+--- rs
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, VecDeque};
+
+#[derive(Default)]
+struct Bank {
+    accounts: BTreeMap<String, (i64, i64)>, // balance, total sent
+    pending: VecDeque<(i64, String, i64)>,  // due, name, amount
+}
+
+impl Bank {
+    fn withdraw(&mut self, name: &str, amount: i64) -> Option<i64> {
+        let account = self.accounts.get_mut(name)?;
+        if account.0 < amount {
+            return None;
+        }
+        account.0 -= amount;
+        account.1 += amount;
+        Some(account.0)
+    }
+
+    fn top(&self, n: usize) -> String {
+        let mut ranked: Vec<_> = self.accounts.iter().map(|(name, a)| (Reverse(a.1), name)).collect();
+        ranked.sort();
+        let parts: Vec<String> = ranked.iter().take(n).map(|(sent, name)| format!("{name}({})", sent.0)).collect();
+        parts.join(",")
+    }
+
+    fn run(&mut self, now: i64, op: &str, args: &[&str]) -> Option<String> {
+        let amount: i64 = args[args.len() - 1].parse().unwrap();
+        let left = match op {
+            "TOP" => return Some(self.top(amount as usize)),
+            "DEPOSIT" => {
+                let account = self.accounts.entry(args[0].to_string()).or_default();
+                account.0 += amount;
+                account.0
+            }
+            "PAY" => {
+                let left = self.withdraw(args[0], amount)?;
+                self.pending.push_back((now + 100, args[0].to_string(), amount * 2 / 100));
+                left
+            }
+            _ => {
+                if args[0] == args[1] || !self.accounts.contains_key(args[1]) {
+                    return None;
+                }
+                let left = self.withdraw(args[0], amount)?;
+                self.accounts.get_mut(args[1]).unwrap().0 += amount;
+                left
+            }
+        };
+        Some(left.to_string())
+    }
+}
+
+pub fn bank(commands: &[String]) -> Vec<String> {
+    let mut bank = Bank::default();
+    let mut out = Vec::new();
+    for line in commands {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let now: i64 = parts[0].parse().unwrap();
+        while bank.pending.front().is_some_and(|p| p.0 <= now) {
+            let (_, name, amount) = bank.pending.pop_front().unwrap();
+            bank.accounts.get_mut(&name).unwrap().0 += amount;
+        }
+        out.push(bank.run(now, parts[1], &parts[2..]).unwrap_or("fail".to_string()));
+    }
+    out
+}
+=== 16a | Easy | Take turns | take_turns(lists: int[][]) -> int[]
+Read several lists in turn: the first item of each, then the second item of each, and so on. Skip lists that have run out. Return everything in that order.
+? What are the two numbers that say where you are?
+? An outer loop over positions and an inner loop over lists is enough. It stops at the length of the longest list.
+! O(total items + lists × longest list) time with the simple loop
+> [[1, 2, 3], [4], [5, 6]] => [1, 4, 5, 2, 6, 3]
+> [[], [7]] => [7]
+> [] => []
+> [[1, 2]] => [1, 2]
+> [[], []] => []
+--- py
+def take_turns(lists: list[list[int]]) -> list[int]:
+    longest = max(map(len, lists), default=0)
+    return [lst[i] for i in range(longest) for lst in lists if i < len(lst)]
+--- cpp
+vector<long long> takeTurns(const vector<vector<long long>>& lists) {
+    size_t longest = 0;
+    for (auto& l : lists) longest = max(longest, l.size());
+    vector<long long> out;
+    for (size_t i = 0; i < longest; ++i)
+        for (auto& l : lists)
+            if (i < l.size()) out.push_back(l[i]);
+    return out;
+}
+--- rs
+pub fn take_turns(lists: &[Vec<i64>]) -> Vec<i64> {
+    let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+    (0..longest).flat_map(|i| lists.iter().filter_map(move |l| l.get(i).copied())).collect()
+}
+=== 16b | Hard | Jump into the middle | resume_turns(lists: int[][], skip: int, take: int) -> int[]
+Lists are read in turn, as in the warm-up. Return the items at positions skip up to but not including skip + take in that order, or fewer if they run out. The lists may be very long, so don't step through the items you skip.
+? After k full rounds, how many items have been read in total?
+? It is the sum of min(k, length) over the lists, and it never falls as k grows. Binary search for the last round that starts at or before skip.
+? Inside that round, step over the few items still left to skip, then read normally.
+! O(L · log(longest)) to find the place for L lists, then O(L) per round read
+> [[1, 2, 3], [4], [5, 6]], 2, 3 => [5, 2, 6]
+> [[1, 2, 3], [4], [5, 6]], 0, 99 => [1, 4, 5, 2, 6, 3]
+> [[1, 2, 3], [4], [5, 6]], 6, 2 => []
+> [], 0, 5 => []
+> [[1, 2, 3, 4], []], 3, 1 => [4]
+--- py
+def resume_turns(lists: list[list[int]], skip: int, take: int) -> list[int]:
+    def read_after(rounds: int) -> int:
+        return sum(min(rounds, len(lst)) for lst in lists)
+
+    longest = max(map(len, lists), default=0)
+    lo, hi = 0, longest
+    while lo < hi:                         # last round that starts at or before skip
+        mid = (lo + hi + 1) // 2
+        if read_after(mid) <= skip:
+            lo = mid
+        else:
+            hi = mid - 1
+    left, out = skip - read_after(lo), []
+    for i in range(lo, longest):
+        for lst in lists:
+            if len(out) == take:
+                return out
+            if i < len(lst):
+                if left > 0:
+                    left -= 1
+                else:
+                    out.append(lst[i])
+    return out
+--- cpp
+vector<long long> resumeTurns(const vector<vector<long long>>& lists, long long skip, long long take) {
+    auto readAfter = [&](long long rounds) {
+        long long total = 0;
+        for (auto& l : lists) total += min(rounds, (long long)l.size());
+        return total;
+    };
+    long long longest = 0;
+    for (auto& l : lists) longest = max(longest, (long long)l.size());
+    long long lo = 0, hi = longest;
+    while (lo < hi) {                              // last round that starts at or before skip
+        long long mid = lo + (hi - lo + 1) / 2;
+        if (readAfter(mid) <= skip) lo = mid;
+        else hi = mid - 1;
+    }
+    long long left = skip - readAfter(lo);
+    vector<long long> out;
+    for (long long i = lo; i < longest; ++i)
+        for (auto& l : lists) {
+            if ((long long)out.size() == take) return out;
+            if (i >= (long long)l.size()) continue;
+            if (left > 0) --left;
+            else out.push_back(l[i]);
+        }
+    return out;
+}
+--- rs
+pub fn resume_turns(lists: &[Vec<i64>], skip: i64, take: i64) -> Vec<i64> {
+    let skip = skip as usize;
+    let read_after = |rounds: usize| lists.iter().map(|l| l.len().min(rounds)).sum::<usize>();
+    let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+    let (mut lo, mut hi) = (0, longest);
+    while lo < hi {
+        let mid = lo + (hi - lo + 1) / 2; // last round that starts at or before skip
+        if read_after(mid) <= skip {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    let left = skip - read_after(lo);
+    (lo..longest)
+        .flat_map(|i| lists.iter().filter_map(move |l| l.get(i).copied()))
+        .skip(left)
+        .take(take as usize)
+        .collect()
+}
+=== 17a | Easy | Pages within reach | pages_within(links: int[][], start: int, depth: int) -> int
+links[i] lists the pages that page i links to. Return how many different pages you can reach from start by following at most depth links, counting start itself.
+? This is BFS, one level per link followed.
+? Mark a page as seen when you add it to the next level. Stop early if a level is empty.
+! O(V + E) time, O(V) space
+> [[1, 2], [3], [3], [0]], 0, 1 => 3
+> [[1, 2], [3], [3], [0]], 0, 2 => 4
+> [[0]], 0, 5 => 1
+> [[1], [], [1]], 2, 0 => 1
+> [[1], [2], [3], []], 1, 9 => 3
+--- py
+def pages_within(links: list[list[int]], start: int, depth: int) -> int:
+    seen, level = {start}, [start]
+    for _ in range(depth):
+        following = []
+        for page in level:
+            for link in links[page]:
+                if link not in seen:
+                    seen.add(link)
+                    following.append(link)
+        if not following:
+            break
+        level = following
+    return len(seen)
+--- cpp
+long long pagesWithin(const vector<vector<long long>>& links, long long start, long long depth) {
+    set<long long> seen{start};
+    vector<long long> level{start};
+    while (depth-- > 0 && !level.empty()) {
+        vector<long long> next;
+        for (long long page : level)
+            for (long long link : links[page])
+                if (seen.insert(link).second) next.push_back(link);
+        level = std::move(next);
+    }
+    return seen.size();
+}
+--- rs
+use std::collections::HashSet;
+
+pub fn pages_within(links: &[Vec<i64>], start: i64, depth: i64) -> i64 {
+    let mut seen = HashSet::from([start]);
+    let mut level = vec![start];
+    for _ in 0..depth {
+        let mut next = Vec::new();
+        for page in level {
+            for &link in &links[page as usize] {
+                if seen.insert(link) {
+                    next.push(link);
+                }
+            }
+        }
+        if next.is_empty() {
+            break;
+        }
+        level = next;
+    }
+    seen.len() as i64
+}
+=== 17b | Hard | How long will the crawl take? | crawl_time(links: int[][], ms: int[], workers: int) -> int
+Work out how long a crawl takes without running threads. Page 0 is found at time 0, and fetching page i takes ms[i]. A page's links are found when its fetch ends. Free workers take found pages in the order they were found, and each page is fetched once. When several fetches end at the same moment, handle all of them, lowest page number first, before any worker takes new work. Return the time at which the last fetch ends.
+? The only interesting moments are when a fetch ends. What do you need to know at each one?
+? Keep a min-heap of (end time, page) for running fetches, and a queue of found pages. Its order also settles the ties.
+? Loop: hand queued pages to free workers, then advance to the next end time and handle everything that ends then.
+! O(E + V log W) time for W workers, O(V) space
+> [[1, 2], [], []], [10, 20, 30], 2 => 40
+> [[1, 2], [], []], [10, 20, 30], 1 => 60
+> [[]], [7], 3 => 7
+> [[1, 2, 3], [4], [], [], []], [1, 5, 5, 1, 5], 2 => 11
+> [[1], [0]], [2, 3], 4 => 5
+--- py
+import heapq
+from collections import deque
+
+def crawl_time(links: list[list[int]], ms: list[int], workers: int) -> int:
+    found, seen = deque([0]), {0}
+    running: list[tuple[int, int]] = []
+    now = 0
+    while found or running:
+        while found and len(running) < workers:
+            page = found.popleft()
+            heapq.heappush(running, (now + ms[page], page))
+        now = running[0][0]
+        while running and running[0][0] == now:
+            _, page = heapq.heappop(running)
+            for link in links[page]:
+                if link not in seen:
+                    seen.add(link)
+                    found.append(link)
+    return now
+--- cpp
+long long crawlTime(const vector<vector<long long>>& links, const vector<long long>& ms, long long workers) {
+    using Fetch = pair<long long, long long>;      // end time, page
+    priority_queue<Fetch, vector<Fetch>, greater<>> running;
+    queue<long long> found;
+    set<long long> seen{0};
+    found.push(0);
+    long long now = 0;
+    while (!found.empty() || !running.empty()) {
+        while (!found.empty() && (long long)running.size() < workers) {
+            running.push({now + ms[found.front()], found.front()});
+            found.pop();
+        }
+        now = running.top().first;
+        while (!running.empty() && running.top().first == now) {
+            long long page = running.top().second;
+            running.pop();
+            for (long long link : links[page])
+                if (seen.insert(link).second) found.push(link);
+        }
+    }
+    return now;
+}
+--- rs
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashSet, VecDeque};
+
+pub fn crawl_time(links: &[Vec<i64>], ms: &[i64], workers: i64) -> i64 {
+    let mut found = VecDeque::from([0]);
+    let mut seen = HashSet::from([0]);
+    let mut running = BinaryHeap::new(); // Reverse((end time, page))
+    let mut now = 0;
+    while !found.is_empty() || !running.is_empty() {
+        while running.len() < workers as usize {
+            let Some(page) = found.pop_front() else { break };
+            running.push(Reverse((now + ms[page as usize], page)));
+        }
+        now = running.peek().unwrap().0.0;
+        while running.peek().is_some_and(|r| r.0.0 == now) {
+            let page = running.pop().unwrap().0.1;
+            for &link in &links[page as usize] {
+                if seen.insert(link) {
+                    found.push_back(link);
+                }
+            }
+        }
+    }
+    now
+}
+=== 18a | Easy | Do the brackets match? | balanced(text: str) -> bool
+Return whether every bracket in the text, of the kinds (), [] and {}, is closed by the right kind in the right order. Ignore all other characters.
+? When you meet a closing bracket, which opening one must it match?
+? The most recent one that is still open, so use a stack. The stack must be empty at the end.
+! O(n) time, O(n) space
+> "a(b[c]{d})" => true
+> "(]" => false
+> "((" => false
+> ")" => false
+> "" => true
+> "([)]" => false
+--- py
+def balanced(text: str) -> bool:
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack = []
+    for ch in text:
+        if ch in "([{":
+            stack.append(ch)
+        elif ch in pairs and (not stack or stack.pop() != pairs[ch]):
+            return False
+    return not stack
+--- cpp
+bool balanced(const string& text) {
+    vector<char> expected;                         // the closers we are waiting for
+    for (char ch : text) {
+        if (ch == '(') expected.push_back(')');
+        else if (ch == '[') expected.push_back(']');
+        else if (ch == '{') expected.push_back('}');
+        else if (ch == ')' || ch == ']' || ch == '}') {
+            if (expected.empty() || expected.back() != ch) return false;
+            expected.pop_back();
+        }
+    }
+    return expected.empty();
+}
+--- rs
+pub fn balanced(text: &str) -> bool {
+    let mut expected = Vec::new(); // the closers we are waiting for
+    for ch in text.chars() {
+        match ch {
+            '(' => expected.push(')'),
+            '[' => expected.push(']'),
+            '{' => expected.push('}'),
+            ')' | ']' | '}' if expected.pop() != Some(ch) => return false,
+            _ => {}
+        }
+    }
+    expected.is_empty()
+}
+=== 18b | Hard | Ignore the short calls | steady_events(samples: str[], n: int) -> str[]
+Each sample is a line with a time and then the stack, outermost function first, such as "3 main f". A call counts only once it has been seen in n samples in a row at the same depth, under the same callers. Emit "start time name" at the sample where it reaches n, and "end time name" at the first sample where it is gone, but only if its start was emitted. At each sample, emit ends first, innermost first, then starts, outermost first.
+? Start from the core solution. What extra fact do you need for each open frame?
+? Store how many samples in a row it has been seen. Frames in the common prefix go up by one, and new frames start at 1.
+? With n = 1 the output must equal the core problem's. That is a good first test.
+! O(total frames) time, O(depth) space
+> ["1 main", "2 main f", "3 main f g", "4 main"], 2 => ["start 2 main", "start 3 f", "end 4 f"]
+> ["1 main", "2 main f", "3 main h", "4"], 1 => ["start 1 main", "start 2 f", "end 3 f", "start 3 h", "end 4 h", "end 4 main"]
+> ["1 f", "2 f f", "3 f f"], 2 => ["start 2 f", "start 3 f"]
+> ["1 a", "2 b", "3 a"], 2 => []
+> [], 3 => []
+--- py
+def steady_events(samples: list[str], n: int) -> list[str]:
+    events: list[str] = []
+    prev: list[str] = []
+    seen: list[int] = []                   # samples in a row, one per open frame
+    for line in samples:
+        ts, *stack = line.split()
+        same = 0
+        while same < min(len(prev), len(stack)) and prev[same] == stack[same]:
+            same += 1
+        for i in reversed(range(same, len(prev))):
+            if seen[i] >= n:
+                events.append(f"end {ts} {prev[i]}")
+        seen = [count + 1 for count in seen[:same]] + [1] * (len(stack) - same)
+        for name, count in zip(stack, seen):
+            if count == n:
+                events.append(f"start {ts} {name}")
+        prev = stack
+    return events
+--- cpp
+vector<string> steadyEvents(const vector<string>& samples, long long n) {
+    vector<string> events, prev;
+    vector<long long> seen;                        // samples in a row, one per open frame
+    for (auto& line : samples) {
+        istringstream in(line);
+        string ts, name;
+        in >> ts;
+        vector<string> stack;
+        while (in >> name) stack.push_back(name);
+        size_t same = 0;
+        while (same < min(prev.size(), stack.size()) && prev[same] == stack[same]) ++same;
+        for (size_t i = prev.size(); i-- > same;)
+            if (seen[i] >= n) events.push_back("end " + ts + " " + prev[i]);
+        seen.resize(same);
+        seen.resize(stack.size(), 0);
+        for (size_t i = 0; i < stack.size(); ++i)
+            if (++seen[i] == n) events.push_back("start " + ts + " " + stack[i]);
+        prev = stack;
+    }
+    return events;
+}
+--- rs
+pub fn steady_events(samples: &[String], n: i64) -> Vec<String> {
+    let mut events = Vec::new();
+    let mut open: Vec<(&str, i64)> = Vec::new(); // name, samples in a row
+    for line in samples {
+        let mut words = line.split_whitespace();
+        let ts = words.next().unwrap();
+        let stack: Vec<&str> = words.collect();
+        let same = open.iter().zip(&stack).take_while(|(a, b)| a.0 == **b).count();
+        for (name, seen) in open.drain(same..).rev() {
+            if seen >= n {
+                events.push(format!("end {ts} {name}"));
+            }
+        }
+        open.extend(stack[same..].iter().map(|&name| (name, 0)));
+        for (name, seen) in &mut open {
+            *seen += 1;
+            if *seen == n {
+                events.push(format!("start {ts} {name}"));
+            }
+        }
+    }
+    events
+}
+=== 19a | Easy | Fix the last-position search | last_position(nums: int[], x: int) -> int
+This function should return the index of the last copy of x in a sorted list, or -1 if x isn't there. It has three bugs. Find them by reading before you run it.
+? Trace the list [5] with x = 5.
+? What does the loop do when lo and hi are next to each other and the middle value is less than or equal to x?
+? The template finds the first yes. Ask for the first value greater than x, then step back one.
+! O(log n) time, O(1) space
+> [1, 2, 2, 2, 5], 2 => 3
+> [5], 5 => 0
+> [1, 3], 2 => -1
+> [], 1 => -1
+> [1, 2, 3], 3 => 2
+> [2, 3], 1 => -1
+--- py
+def last_position(nums: list[int], x: int) -> int:
+    lo, hi = 0, len(nums)
+    while lo < hi:                         # find the first value greater than x
+        mid = (lo + hi) // 2
+        if nums[mid] > x:
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo - 1 if lo > 0 and nums[lo - 1] == x else -1
+--- cpp
+long long lastPosition(const vector<long long>& nums, long long x) {
+    size_t lo = 0, hi = nums.size();
+    while (lo < hi) {                              // find the first value greater than x
+        size_t mid = lo + (hi - lo) / 2;
+        if (nums[mid] > x) hi = mid;
+        else lo = mid + 1;
+    }
+    return lo > 0 && nums[lo - 1] == x ? (long long)lo - 1 : -1;
+}
+--- rs
+pub fn last_position(nums: &[i64], x: i64) -> i64 {
+    let (mut lo, mut hi) = (0, nums.len());
+    while lo < hi {
+        // find the first value greater than x
+        let mid = lo + (hi - lo) / 2;
+        if nums[mid] > x {
+            hi = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    if lo > 0 && nums[lo - 1] == x { lo as i64 - 1 } else { -1 }
+}
+--- pybug
+def last_position(nums: list[int], x: int) -> int:
+    lo, hi = 0, len(nums) - 1
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if nums[mid] > x:
+            hi = mid
+        else:
+            lo = mid
+    return lo - 1
+--- cppbug
+long long lastPosition(const vector<long long>& nums, long long x) {
+    size_t lo = 0, hi = nums.size() - 1;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (nums[mid] > x) hi = mid;
+        else lo = mid;
+    }
+    return lo - 1;
+}
+--- rsbug
+pub fn last_position(nums: &[i64], x: i64) -> i64 {
+    let (mut lo, mut hi) = (0, nums.len() - 1);
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if nums[mid] > x {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    lo as i64 - 1
+}
+=== 19b | Medium | Fix the word counter | top_words(text: str, k: int) -> str[]
+This function should return up to k of the most frequent words, most frequent first, with ties in alphabetical order. Words are separated by spaces, upper and lower case count as the same word, and results are in lower case. It runs, and it is wrong in several ways. List the problems first, then fix them.
+? Compare the contract with the code one clause at a time: up to k, frequency order, ties, separators, case.
+? What does it do with two spaces in a row? With fewer than k words?
+? Is anything slower than it needs to be? Look for work repeated inside a loop.
+! O(n + w log w) time for w different words
+> "the cat the dog", 2 => ["the", "cat"]
+> "b a", 2 => ["a", "b"]
+> "The the  THE end", 1 => ["the"]
+> "one", 5 => ["one"]
+> "", 3 => []
+> "x  y  x", 3 => ["x", "y"]
+--- py
+from collections import Counter
+
+def top_words(text: str, k: int) -> list[str]:
+    counts = Counter(text.lower().split())
+    return sorted(counts, key=lambda w: (-counts[w], w))[:k]
+--- cpp
+vector<string> topWords(const string& text, long long k) {
+    map<string, long long> counts;
+    istringstream in(text);
+    for (string word; in >> word;) {
+        for (char& ch : word) ch = tolower((unsigned char)ch);
+        ++counts[word];
+    }
+    vector<pair<long long, string>> ranked;
+    for (auto& [word, count] : counts) ranked.push_back({-count, word});
+    sort(ranked.begin(), ranked.end());
+    vector<string> out;
+    for (size_t i = 0; i < ranked.size() && (long long)i < k; ++i) out.push_back(ranked[i].second);
+    return out;
+}
+--- rs
+use std::cmp::Reverse;
+use std::collections::HashMap;
+
+pub fn top_words(text: &str, k: i64) -> Vec<String> {
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for word in text.split_whitespace() {
+        *counts.entry(word.to_lowercase()).or_insert(0) += 1;
+    }
+    let mut ranked: Vec<_> = counts.into_iter().map(|(word, n)| (Reverse(n), word)).collect();
+    ranked.sort();
+    ranked.into_iter().take(k as usize).map(|(_, word)| word).collect()
+}
+--- pybug
+def top_words(text: str, k: int) -> list[str]:
+    words = text.split(" ")
+    counts = {}
+    for word in words:
+        counts[word] = words.count(word)
+    ranked = sorted((n, word) for word, n in counts.items())
+    ranked.reverse()
+    return [ranked[i][1] for i in range(k)]
+--- cppbug
+vector<string> topWords(const string& text, long long k) {
+    vector<string> words{""};
+    for (char ch : text) {
+        if (ch == ' ') words.push_back("");
+        else words.back() += ch;
+    }
+    vector<pair<long long, string>> ranked;
+    for (auto& word : words) {
+        pair<long long, string> entry{count(words.begin(), words.end(), word), word};
+        if (find(ranked.begin(), ranked.end(), entry) == ranked.end()) ranked.push_back(entry);
+    }
+    sort(ranked.rbegin(), ranked.rend());
+    vector<string> out;
+    for (long long i = 0; i < k; ++i) out.push_back(ranked.at(i).second);
+    return out;
+}
+--- rsbug
+pub fn top_words(text: &str, k: i64) -> Vec<String> {
+    let words: Vec<&str> = text.split(' ').collect();
+    let mut ranked: Vec<(usize, &str)> = Vec::new();
+    for &word in &words {
+        let entry = (words.iter().filter(|&&w| w == word).count(), word);
+        if !ranked.contains(&entry) {
+            ranked.push(entry);
+        }
+    }
+    ranked.sort();
+    ranked.reverse();
+    (0..k as usize).map(|i| ranked[i].1.to_string()).collect()
+}
